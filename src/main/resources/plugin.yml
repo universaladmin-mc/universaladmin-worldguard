@@ -1,0 +1,7 @@
+name: UniversalAdminWorldGuard
+version: '${version}'
+main: dev.universaladmin.worldguard.WorldGuardExtensionPlugin
+api-version: '1.21.7'
+description: WorldGuard for UniversalAdmin - regions in the menus, who may do what where, changes in the audit log.
+website: https://universaladmin-mc.github.io/UniversalAdmin/extensions/worldguard/
+depend: [UniversalAdmin, WorldGuard]

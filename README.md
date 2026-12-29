@@ -1,0 +1,126 @@
+# UniversalAdmin WorldGuard
+
+[![Build](https://github.com/universaladmin-mc/universaladmin-worldguard/actions/workflows/build.yml/badge.svg)](https://github.com/universaladmin-mc/universaladmin-worldguard/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+
+[WorldGuard](https://enginehub.org/worldguard) for UniversalAdmin: the regions
+in the admin menu, and an answer to "why can't I build here?".
+
+- **On the profile:** the regions where a player is standing, by priority,
+  what they are in each - owner, member or neither - and whether they may
+  break and place blocks, open chests, use doors and fight there. Every answer
+  names the region and the flag behind it.
+- **All regions** of all worlds with search, also with many thousands of them:
+  size, corners, priority, parent, owners, members and flags, and a teleport to
+  a safe place inside.
+- **Change** flags, priority, owners and members with forms instead of
+  commands, each kind with a permission of its own. The audit log has the value
+  before and after.
+
+An official extension for [UniversalAdmin](https://github.com/universaladmin-mc/UniversalAdmin),
+the free all-in-one admin plugin for Paper.
+
+- **Download:** the [releases](https://github.com/universaladmin-mc/universaladmin-worldguard/releases) -
+  put the jar next to UniversalAdmin and WorldGuard in `plugins/` and restart.
+  UniversalAdmin's update check covers this extension too.
+- **Bugs and ideas:** [UniversalAdmin's issues](https://github.com/universaladmin-mc/UniversalAdmin/issues)
+
+| | Supported versions |
+|---|---|
+| Paper | 1.21.7 - 1.21.11, 26.1.1 - 26.4.1 |
+| Java | the one your Paper version needs (21 or newer) |
+| UniversalAdmin | 2.3 or newer |
+| WorldGuard | 7.0.14 or newer, in the version for your Paper, with the WorldEdit it needs |
+
+## Menu
+
+**Regions** in `/admin` lists the worlds, then the regions of a world. A
+region's page shows what it is, who belongs to it and which flags are set;
+"All flags" has the others as well, also those that other plugins have added.
+**The whole world** is WorldGuard's region `__global__`.
+
+**Region** on a player's profile (`/admin` → Players) shows the region they are
+in and whether they may build. A click opens the details:
+
+> Place blocks: no<br>
+> Region shop: flag block-place is deny
+
+For players who are offline it is the place where they left.
+
+## Command
+
+| Command | What it does |
+|---|---|
+| `/admin region` | Opens the menu; the console gets the number of regions in each world |
+| `/admin region here [player]` | Which regions are there, and who may do what and why |
+| `/admin region <region> [world]` | Opens the region; the console gets it as text |
+| `/admin region tp <region> [world]` | Teleports you into it |
+
+`/admin regions` does the same. Without a world, yours is searched first, then
+all others. `/rg` stays WorldGuard's.
+
+## Permissions
+
+| Permission | Default | Allows |
+|---|---|---|
+| `universaladmin.worldguard.view` | operators | Seeing regions, and who may do what in them |
+| `universaladmin.worldguard.teleport` | operators | Teleporting into a region |
+| `universaladmin.worldguard.members` | operators | Adding and removing owners and members |
+| `universaladmin.worldguard.flags` | operators | Setting and removing flags |
+| `universaladmin.worldguard.priority` | operators | Changing the priority |
+| `universaladmin.worldguard.delete` | operators | Deleting regions |
+
+Looking needs only the first, and every change needs it too. They are not
+WorldGuard's own permissions: whoever has `universaladmin.worldguard.flags` may
+set every flag of every region, whatever `worldguard.region.flag.*` says. Give
+it only to people you trust like an operator - plugins can add flags that run
+commands from the console.
+
+There are no settings.
+
+## Good to know
+
+- **The answers are WorldGuard's.** The extension asks it the same question that
+  it answers when somebody really places a block. To find out which region is
+  behind the answer it asks again with fewer regions - it does not know the
+  rules itself.
+- **The bypass** (`worldguard.region.bypass`, which operators have) is named
+  where it makes the difference. Offline nobody can tell whether a player has
+  it, and the page says so.
+- **What it cannot see:** other plugins that forbid something on their own, and
+  WorldGuard settings outside of regions such as the block blacklist.
+- **Saving is up to WorldGuard.** It writes changes to its files on its own,
+  within half a minute and when the server stops. If it cannot, the list of
+  worlds says so.
+- **Deleting** asks first and says how many other regions inherit from the
+  region. They stay, without what they had from it. There is no undo, but shape,
+  corners, priority, owners, members and flags are in the audit log - of a
+  polygon only the box around it. `__global__` cannot be deleted.
+- **`__global__`:** a flag there counts for the whole world, so the menu asks
+  again. The first owner or member of it protects the whole world against
+  everybody else; the menu warns about that, too.
+- **The flags `teleport` and `spawn`** need you to be in the region's world:
+  WorldGuard takes the world from whoever sets them.
+
+What it leaves out on purpose: creating regions, moving them and changing what
+they inherit from. That needs a selection and a look at the place, and
+WorldEdit's wand with `/rg define` and `/rg redefine` is the better tool.
+
+## Building
+
+```bash
+./gradlew build   # build/libs/universaladmin-worldguard-<version>.jar
+```
+
+It compiles against the UniversalAdmin release named in `gradle.properties`
+(from Modrinth's Maven repository) and WorldGuard and WorldEdit (from
+EngineHub's); `-PuniversaladminJar=<path>` builds against a local
+UniversalAdmin build instead. The build also checks the jar against the oldest
+and newest supported Paper, UniversalAdmin and WorldGuard
+(`binaryCompatibility`). Releases: bump `version` in `build.gradle.kts`, add a
+`CHANGELOG.md` section, tag `v<version>` - the release workflow publishes to
+GitHub.
+
+## License
+
+[GNU GPL v3.0 or later](LICENSE).

@@ -1,0 +1,189 @@
+package dev.universaladmin.worldguard.gui;
+
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.gui.ConfirmationDialog;
+import dev.universaladmin.gui.GuiActions;
+import dev.universaladmin.gui.GuiButton;
+import dev.universaladmin.gui.GuiClickContext;
+import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLayout;
+import dev.universaladmin.gui.GuiPageId;
+import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.worldguard.WorldGuardPermissions;
+import dev.universaladmin.worldguard.action.PersonInput;
+import dev.universaladmin.worldguard.action.RegionActionIds;
+import dev.universaladmin.worldguard.region.People;
+import dev.universaladmin.worldguard.region.Person;
+import dev.universaladmin.worldguard.region.Region;
+import dev.universaladmin.worldguard.region.RegionKey;
+import dev.universaladmin.worldguard.region.Role;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+/** The owners or the members of a region: players and permission groups. */
+final class PeoplePage extends PagedPage<PeoplePage.Entry> {
+
+    static final GuiPageId ID = GuiPageId.of("worldguard", "people");
+    private static final int LONGEST_NAME = 64;
+
+    record Entry(Person person, String name) {
+    }
+
+    private final RegionKey key;
+    private final Role role;
+
+    PeoplePage(RegionGui gui, RegionKey key, Role role) {
+        super(ID, gui);
+        this.key = key;
+        this.role = role;
+    }
+
+    @Override
+    protected Component title(Player viewer) {
+        return text("worldguard.gui.people.title-" + role.key(), key.id());
+    }
+
+    @Override
+    CompletableFuture<List<Entry>> load(Player viewer) {
+        People people = gui.regions().find(key).map(region -> region.people(role)).orElse(People.NOBODY);
+        if (people.players().isEmpty()) {
+            return CompletableFuture.completedFuture(entries(people, Map.of()));
+        }
+        return gui.players().names(people.players()).thenApply(names -> entries(people, names));
+    }
+
+    /** Groups first, then everybody by name. */
+    private static List<Entry> entries(People people, Map<UUID, String> names) {
+        return people.all().stream().map(person -> new Entry(person, switch (person) {
+            case Person.Group group -> group.name();
+            case Person.Named named -> named.name();
+            case Person.Known known -> names.getOrDefault(known.id(), known.id().toString());
+        })).sorted(Comparator.comparing((Entry entry) -> !(entry.person() instanceof Person.Group))
+                .thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
+    @Override
+    GuiButton entry(Player viewer, Entry entry) {
+        boolean may = viewer.hasPermission(WorldGuardPermissions.MEMBERS.value());
+        List<Component> lore = may ? List.of(text("worldguard.gui.people.click-to-remove")) : List.of();
+        GuiItem item = switch (entry.person()) {
+            case Person.Group group -> GuiItem.of(Material.WHITE_BANNER, text("worldguard.gui.people.group", entry.name()), lore);
+            case Person.Named named -> GuiItem.of(Material.NAME_TAG, Component.text(entry.name()), lore);
+            case Person.Known known -> GuiItem.playerHead(Bukkit.getOfflinePlayer(known.id()), Component.text(entry.name()), lore);
+        };
+        return may ? GuiButton.of(item, click -> askRemove(click.viewer(), entry)) : GuiButton.display(item);
+    }
+
+    @Override
+    GuiItem nothingHere(Player viewer) {
+        return GuiItem.of(framework.icons().empty(), text("worldguard.gui.people.none-" + role.key()),
+                gui.texts().lines("worldguard.gui.people.none-" + role.key() + "-lore"));
+    }
+
+    @Override
+    void controls(GuiRenderContext context) {
+        Player viewer = context.viewer();
+        Optional<Region> region = gui.regions().find(key);
+        if (region.isEmpty()) {
+            return;
+        }
+        context.view().place(GuiLayout.TOOL_LEFT_1, tab(region.get(), Role.OWNER), viewer);
+        context.view().place(GuiLayout.TOOL_LEFT_2, tab(region.get(), Role.MEMBER), viewer);
+        context.view().place(GuiLayout.TOOL_RIGHT_2, new GuiButton(GuiItem.of(Material.PLAYER_HEAD,
+                text("worldguard.gui.people.add-player"), gui.texts().lines("worldguard.gui.people.add-player-lore")),
+                WorldGuardPermissions.MEMBERS, click -> askPlayer(click.viewer())), viewer);
+        context.view().place(GuiLayout.TOOL_RIGHT_3, new GuiButton(GuiItem.of(Material.WHITE_BANNER,
+                text("worldguard.gui.people.add-group"), gui.texts().lines("worldguard.gui.people.add-group-lore")),
+                WorldGuardPermissions.MEMBERS, click -> askGroup(click.viewer())), viewer);
+    }
+
+    private GuiButton tab(Region region, Role tab) {
+        Component name = text("worldguard.gui.region." + tab.key() + "s", region.people(tab).size());
+        return tab == role ? GuiButton.display(GuiItem.glass(GuiGlass.LIME, name, List.of(text("worldguard.gui.people.shown"))))
+                : GuiButton.of(GuiItem.glass(GuiGlass.GRAY, name, List.of(text("gui.hint.open"))),
+                        click -> new PeoplePage(gui, key, tab).open(click.viewer()));
+    }
+
+    // --- Changes ------------------------------------------------------------------------
+
+    private void askPlayer(Player viewer) {
+        GuiTextInput.request(viewer, text("worldguard.gui.people.add-player"), text("worldguard.gui.people.add-player-label"), "",
+                text("gui.confirm"), text("gui.cancel"),
+                typed -> {
+                    String name = typed == null ? "" : typed.trim();
+                    if (name.isEmpty()) {
+                        this.open(viewer);
+                        return;
+                    }
+                    Consumer<Optional<PlayerRef>> found = GuiActions.ifStillThere(viewer, player -> {
+                        if (player.isPresent()) {
+                            add(viewer, new Person.Known(player.get().id()), player.get().name());
+                        } else {
+                            viewer.sendMessage(text("command.error.player-not-found", name));
+                            this.open(viewer);
+                        }
+                    });
+                    gui.players().find(name).whenComplete((player, error) -> gui.scheduler().runOnMainThread(() -> {
+                        if (error != null) {
+                            gui.platform().logger().log(Level.WARNING, "Could not look up the player " + name, error);
+                        }
+                        found.accept(error == null ? player : Optional.empty());
+                    }));
+                },
+                () -> this.open(viewer));
+    }
+
+    private void askGroup(Player viewer) {
+        GuiTextInput.request(viewer, text("worldguard.gui.people.add-group"), text("worldguard.gui.people.add-group-label"), "",
+                text("gui.confirm"), text("gui.cancel"),
+                typed -> {
+                    // Written as "g:vip" in WorldGuard's own commands.
+                    String name = typed == null ? "" : typed.trim().replaceFirst("^[gG]:", "").toLowerCase(Locale.ROOT);
+                    if (name.isEmpty() || name.length() > LONGEST_NAME) {
+                        this.open(viewer);
+                        return;
+                    }
+                    add(viewer, new Person.Group(name), name);
+                },
+                () -> this.open(viewer));
+    }
+
+    /**
+     * On {@code __global__} this asks first: with the first member the whole world is protected, and nobody else can
+     * build anywhere outside of a region.
+     */
+    private void add(Player viewer, Person person, String name) {
+        Region region = gui.regions().find(key).orElse(null);
+        if (region == null || !key.global() || region.owners().size() + region.members().size() > 0) {
+            change(viewer, RegionActionIds.ADD_PERSON, person, name);
+            return;
+        }
+        ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.people.global-title"),
+                gui.texts().lines("worldguard.gui.people.global-warning", name), ConfirmationDialog.DangerLevel.DANGEROUS,
+                click -> change(viewer, RegionActionIds.ADD_PERSON, person, name), click -> this.open(viewer));
+    }
+
+    private void askRemove(Player viewer, Entry entry) {
+        ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.people.remove-title", entry.name()),
+                gui.texts().lines("worldguard.gui.people.remove-" + role.key(), key.id()), ConfirmationDialog.DangerLevel.WARNING,
+                click -> change(viewer, RegionActionIds.REMOVE_PERSON, entry.person(), entry.name()), GuiClickContext::back);
+    }
+
+    private void change(Player viewer, ActionId action, Person person, String name) {
+        gui.run(viewer, action, new PersonInput(key, role, person, name), () -> this.open(viewer));
+    }
+}
