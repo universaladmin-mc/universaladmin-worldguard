@@ -14,6 +14,8 @@ import dev.universaladmin.module.ModuleContext;
 import dev.universaladmin.module.ModuleDescriptor;
 import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.worldguard.action.DeleteInput;
+import dev.universaladmin.worldguard.action.Deleted;
 import dev.universaladmin.worldguard.action.PersonInput;
 import dev.universaladmin.worldguard.action.RegionActions;
 import dev.universaladmin.worldguard.action.SetFlagInput;
@@ -24,7 +26,6 @@ import dev.universaladmin.worldguard.gui.RegionsProfileEntry;
 import dev.universaladmin.worldguard.gui.WorldListPage;
 import dev.universaladmin.worldguard.region.Change;
 import dev.universaladmin.worldguard.region.Place;
-import dev.universaladmin.worldguard.region.Region;
 import dev.universaladmin.worldguard.region.RegionIndex;
 import dev.universaladmin.worldguard.region.RegionKey;
 import dev.universaladmin.worldguard.region.Regions;
@@ -87,9 +88,9 @@ final class WorldGuardModule implements Module {
                         .permission(WorldGuardPermissions.FLAGS)
                         .module(module)
                         .target(in -> target(in.region()))
-                        .auditArgs(in -> List.of(in.region().world(), in.flag(), in.value() == null ? "text:worldguard.flag.none" : in.shown()))
+                        .auditArgs(in -> List.of(in.region().world(), in.flag(), in.value() == null ? "text:worldguard.flag.none" : in.text()))
                         .auditSummary(in -> in.value() == null ? "Removed the flag " + in.flag() + " from region " + in.region().id()
-                                : "Set the flag " + in.flag() + " of region " + in.region().id() + " to " + in.shown())
+                                : "Set the flag " + in.flag() + " of region " + in.region().id() + " to " + in.text())
                         .auditDetails((SetFlagInput in, ActionResult<Change> result) -> change(in.region(), result))
                         .build(),
                 ActionDefinition.builder(new RegionActions.SetPriority(regions, scheduler))
@@ -120,12 +121,12 @@ final class WorldGuardModule implements Module {
                 ActionDefinition.builder(new RegionActions.Delete(regions, index, scheduler))
                         .permission(WorldGuardPermissions.DELETE)
                         .module(module)
-                        .target(WorldGuardModule::target)
-                        .auditArgs(in -> List.of(in.world()))
-                        .auditSummary(in -> "Deleted region " + in.id() + " in world " + in.world())
-                        .auditDetails((RegionKey in, ActionResult<Region> result) -> {
-                            AuditDetails.Builder details = AuditDetails.builder().world(in.world());
-                            if (result instanceof ActionResult.Success<Region> success) {
+                        .target(in -> target(in.region()))
+                        .auditArgs(in -> List.of(in.region().world()))
+                        .auditSummary(in -> "Deleted region " + in.region().id() + " in world " + in.region().world())
+                        .auditDetails((DeleteInput in, ActionResult<Deleted> result) -> {
+                            AuditDetails.Builder details = AuditDetails.builder().world(in.region().world());
+                            if (result instanceof ActionResult.Success<Deleted> success) {
                                 details.metadata(RegionActions.everything(success.value()));
                             }
                             return details.build();

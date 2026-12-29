@@ -15,7 +15,6 @@ import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.worldguard.WorldGuardPermissions;
 import dev.universaladmin.worldguard.action.PersonInput;
 import dev.universaladmin.worldguard.action.RegionActionIds;
-import dev.universaladmin.worldguard.region.People;
 import dev.universaladmin.worldguard.region.Person;
 import dev.universaladmin.worldguard.region.Region;
 import dev.universaladmin.worldguard.region.RegionKey;
@@ -40,7 +39,8 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
     static final GuiPageId ID = GuiPageId.of("worldguard", "people");
     private static final int LONGEST_NAME = 64;
 
-    record Entry(Person person, String name) {
+    /** @param region as it was when the page was drawn */
+    record Entry(Region region, Person person, String name) {
     }
 
     private final RegionKey key;
@@ -59,16 +59,20 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
 
     @Override
     CompletableFuture<List<Entry>> load(Player viewer) {
-        People people = gui.regions().find(key).map(region -> region.people(role)).orElse(People.NOBODY);
-        if (people.players().isEmpty()) {
-            return CompletableFuture.completedFuture(entries(people, Map.of()));
+        Optional<Region> found = gui.regions().find(key);
+        if (found.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
         }
-        return gui.players().names(people.players()).thenApply(names -> entries(people, names));
+        Region region = found.get();
+        if (region.people(role).players().isEmpty()) {
+            return CompletableFuture.completedFuture(entries(region, Map.of()));
+        }
+        return gui.players().names(region.people(role).players()).thenApply(names -> entries(region, names));
     }
 
     /** Groups first, then everybody by name. */
-    private static List<Entry> entries(People people, Map<UUID, String> names) {
-        return people.all().stream().map(person -> new Entry(person, switch (person) {
+    private List<Entry> entries(Region region, Map<UUID, String> names) {
+        return region.people(role).all().stream().map(person -> new Entry(region, person, switch (person) {
             case Person.Group group -> group.name();
             case Person.Named named -> named.name();
             case Person.Known known -> names.getOrDefault(known.id(), known.id().toString());
@@ -105,10 +109,10 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
         context.view().place(GuiLayout.TOOL_LEFT_2, tab(region.get(), Role.MEMBER), viewer);
         context.view().place(GuiLayout.TOOL_RIGHT_2, new GuiButton(GuiItem.of(Material.PLAYER_HEAD,
                 text("worldguard.gui.people.add-player"), gui.texts().lines("worldguard.gui.people.add-player-lore")),
-                WorldGuardPermissions.MEMBERS, click -> askPlayer(click.viewer())), viewer);
+                WorldGuardPermissions.MEMBERS, click -> askPlayer(click.viewer(), region.get())), viewer);
         context.view().place(GuiLayout.TOOL_RIGHT_3, new GuiButton(GuiItem.of(Material.WHITE_BANNER,
                 text("worldguard.gui.people.add-group"), gui.texts().lines("worldguard.gui.people.add-group-lore")),
-                WorldGuardPermissions.MEMBERS, click -> askGroup(click.viewer())), viewer);
+                WorldGuardPermissions.MEMBERS, click -> askGroup(click.viewer(), region.get())), viewer);
     }
 
     private GuiButton tab(Region region, Role tab) {
@@ -120,7 +124,7 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
 
     // --- Changes ------------------------------------------------------------------------
 
-    private void askPlayer(Player viewer) {
+    private void askPlayer(Player viewer, Region region) {
         GuiTextInput.request(viewer, text("worldguard.gui.people.add-player"), text("worldguard.gui.people.add-player-label"), "",
                 text("gui.confirm"), text("gui.cancel"),
                 typed -> {
@@ -131,7 +135,7 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
                     }
                     Consumer<Optional<PlayerRef>> found = GuiActions.ifStillThere(viewer, player -> {
                         if (player.isPresent()) {
-                            add(viewer, new Person.Known(player.get().id()), player.get().name());
+                            add(viewer, region, new Person.Known(player.get().id()), player.get().name());
                         } else {
                             viewer.sendMessage(text("command.error.player-not-found", name));
                             this.open(viewer);
@@ -147,7 +151,7 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
                 () -> this.open(viewer));
     }
 
-    private void askGroup(Player viewer) {
+    private void askGroup(Player viewer, Region region) {
         GuiTextInput.request(viewer, text("worldguard.gui.people.add-group"), text("worldguard.gui.people.add-group-label"), "",
                 text("gui.confirm"), text("gui.cancel"),
                 typed -> {
@@ -157,7 +161,7 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
                         this.open(viewer);
                         return;
                     }
-                    add(viewer, new Person.Group(name), name);
+                    add(viewer, region, new Person.Group(name), name);
                 },
                 () -> this.open(viewer));
     }
@@ -166,24 +170,35 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
      * On {@code __global__} this asks first: with the first member the whole world is protected, and nobody else can
      * build anywhere outside of a region.
      */
-    private void add(Player viewer, Person person, String name) {
-        Region region = gui.regions().find(key).orElse(null);
-        if (region == null || !key.global() || region.owners().size() + region.members().size() > 0) {
-            change(viewer, RegionActionIds.ADD_PERSON, person, name);
-            return;
-        }
-        ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.people.global-title"),
-                gui.texts().lines("worldguard.gui.people.global-warning", name), ConfirmationDialog.DangerLevel.DANGEROUS,
-                click -> change(viewer, RegionActionIds.ADD_PERSON, person, name), click -> this.open(viewer));
+    private void add(Player viewer, Region shown, Person person, String name) {
+        gui.lookAgain(viewer, shown, region -> {
+            if (!key.global() || region.people() > 0) {
+                change(viewer, RegionActionIds.ADD_PERSON, region, person, name);
+                return;
+            }
+            ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.people.global-title"),
+                    gui.texts().lines("worldguard.gui.people.global-warning", name), ConfirmationDialog.DangerLevel.DANGEROUS,
+                    click -> change(viewer, RegionActionIds.ADD_PERSON, region, person, name), click -> this.open(viewer));
+        }, () -> this.open(viewer));
     }
 
+    /**
+     * For the last one of {@code __global__} it is the other way round than anywhere else: without anybody it protects
+     * nothing, so that everybody may build then.
+     */
     private void askRemove(Player viewer, Entry entry) {
-        ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.people.remove-title", entry.name()),
-                gui.texts().lines("worldguard.gui.people.remove-" + role.key(), key.id()), ConfirmationDialog.DangerLevel.WARNING,
-                click -> change(viewer, RegionActionIds.REMOVE_PERSON, entry.person(), entry.name()), GuiClickContext::back);
+        gui.lookAgain(viewer, entry.region(), region -> {
+            boolean opens = key.global() && region.people() == 1 && region.people(role).has(entry.person());
+            ConfirmationDialog.open(viewer, framework, messages,
+                    opens ? text("worldguard.gui.people.global-open-title") : text("worldguard.gui.people.remove-title", entry.name()),
+                    opens ? gui.texts().lines("worldguard.gui.people.global-open-warning", entry.name())
+                            : gui.texts().lines("worldguard.gui.people.remove-" + role.key(), key.id()),
+                    opens ? ConfirmationDialog.DangerLevel.DANGEROUS : ConfirmationDialog.DangerLevel.WARNING,
+                    click -> change(viewer, RegionActionIds.REMOVE_PERSON, region, entry.person(), entry.name()), GuiClickContext::back);
+        }, () -> this.open(viewer));
     }
 
-    private void change(Player viewer, ActionId action, Person person, String name) {
-        gui.run(viewer, action, new PersonInput(key, role, person, name), () -> this.open(viewer));
+    private void change(Player viewer, ActionId action, Region region, Person person, String name) {
+        gui.run(viewer, action, new PersonInput(region, role, person, name), () -> this.open(viewer));
     }
 }

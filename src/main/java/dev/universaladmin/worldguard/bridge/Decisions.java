@@ -94,6 +94,16 @@ final class Decisions {
         };
     }
 
+    /** Whether somebody with this {@code role} in a region could be more by a group that belongs to it. */
+    static boolean moreByGroup(ProtectedRegion region, Role role) {
+        for (ProtectedRegion current = region; current != null && role != Role.OWNER; current = current.getParent()) {
+            if (!current.getOwners().getGroups().isEmpty() || role == Role.NONE && !current.getMembers().getGroups().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Answer byFlag(Question question, boolean allowed, ProtectedRegion decides, StateFlag flag) {
         ProtectedRegion source = source(decides, flag);
         return new Answer(question, allowed, Answer.Basis.FLAG, source.getId(), flag.getName(), group(source, flag));

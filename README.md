@@ -45,7 +45,8 @@ in and whether they may build. A click opens the details:
 > Place blocks: no<br>
 > Region shop: flag block-place is deny
 
-For players who are offline it is the place where they left.
+For players who are offline it is the place where they left. Vanished staff are
+offline here, too, for everybody who cannot see them.
 
 ## Command
 
@@ -63,7 +64,7 @@ all others. `/rg` stays WorldGuard's.
 
 | Permission | Default | Allows |
 |---|---|---|
-| `universaladmin.worldguard.view` | operators | Seeing regions, and who may do what in them |
+| `universaladmin.worldguard.view` | operators | Seeing regions, who may do what in them, and where any player is or left the server |
 | `universaladmin.worldguard.teleport` | operators | Teleporting into a region |
 | `universaladmin.worldguard.members` | operators | Adding and removing owners and members |
 | `universaladmin.worldguard.flags` | operators | Setting and removing flags |
@@ -87,6 +88,10 @@ There are no settings.
 - **The bypass** (`worldguard.region.bypass`, which operators have) is named
   where it makes the difference. Offline nobody can tell whether a player has
   it, and the page says so.
+- **Groups of offline players:** whether WorldGuard knows them depends on the
+  permissions plugin - with Vault it usually does. If a group belongs to a
+  region and WorldGuard does not know, the answers are for the player's name
+  alone, and the page and the command say that the groups are unknown.
 - **What it cannot see:** other plugins that forbid something on their own, and
   WorldGuard settings outside of regions such as the block blacklist.
 - **Saving is up to WorldGuard.** It writes changes to its files on its own,
@@ -94,13 +99,19 @@ There are no settings.
   worlds says so.
 - **Deleting** asks first and says how many other regions inherit from the
   region. They stay, without what they had from it. There is no undo, but shape,
-  corners, priority, owners, members and flags are in the audit log - of a
-  polygon only the box around it. `__global__` cannot be deleted.
+  corners, priority, parent, owners, members, flags and the regions that
+  inherited from it are in the audit log; of a list with more than 10,000
+  characters only the beginning. `__global__` cannot be deleted.
+- **Two at once:** if somebody else has changed a region since you opened its
+  page or a form, your change is refused and the menu shows how it is now.
 - **`__global__`:** a flag there counts for the whole world, so the menu asks
   again. The first owner or member of it protects the whole world against
-  everybody else; the menu warns about that, too.
+  everybody else, and without the last one everybody may build again where no
+  region and no flag says otherwise; the menu warns about both.
 - **The flags `teleport` and `spawn`** need you to be in the region's world:
   WorldGuard takes the world from whoever sets them.
+- **Without WorldGuard** or WorldEdit the extension disables itself, also when
+  one of them is switched off while the server runs.
 
 What it leaves out on purpose: creating regions, moving them and changing what
 they inherit from. That needs a selection and a look at the place, and

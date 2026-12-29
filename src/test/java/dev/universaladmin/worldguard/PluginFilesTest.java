@@ -79,6 +79,8 @@ class PluginFilesTest {
         for (Answer.Basis basis : List.of(Answer.Basis.FLAG, Answer.Basis.OWNER, Answer.Basis.MEMBER, Answer.Basis.STRANGER)) {
             wanted.add("worldguard.reason." + basis.key() + "-global");
         }
+        wanted.add("worldguard.reason." + Answer.Basis.STRANGER.key() + "-by-name");
+        wanted.add("worldguard.reason." + Answer.Basis.STRANGER.key() + "-by-name-global");
         for (Role role : Role.values()) {
             wanted.add("worldguard.role." + role.key());
         }

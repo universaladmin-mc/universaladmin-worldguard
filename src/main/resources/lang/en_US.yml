@@ -20,6 +20,8 @@ worldguard:
     member-global: "<gray>Member of the whole world <white>({0})"
     stranger: "<gray>Not a member of region <white>{0}"
     stranger-global: "<gray>The whole world is protected,\n<gray>and they are not a member of <white>{0}"
+    stranger-by-name: "<gray>Not named in region <white>{0}</white>,\n<gray>and their groups are unknown while offline"
+    stranger-by-name-global: "<gray>The whole world is protected. Not named in\n<white>{0}</white><gray>, groups are unknown while offline"
     nothing-here: "<gray>No region protects this place."
     world-off: "<gray>Regions are switched off in this world."
     world-broken: "<gray>WorldGuard could not load the regions\n<gray>of this world and forbids everything."
@@ -28,6 +30,7 @@ worldguard:
     owner: "<gold>owner</gold>"
     member: "<green>member</green>"
     none: "<gray>neither owner nor member</gray>"
+    none-by-name: "<gray>neither owner nor member by name</gray>"
   group:
     all: "<white>everybody"
     members: "<white>members and owners"
@@ -40,6 +43,7 @@ worldguard:
     good: "<green>{0}"
     bad: "<red>{0}"
     value: "<aqua>{0}"
+    empty: "<aqua>(empty)"
     # What WorldGuard's own flags do. The flags of other plugins are shown without a text.
     help:
       build: "<gray>Building, and nearly everything else."
@@ -158,6 +162,9 @@ worldguard:
   error:
     no-region: "<red>There is no region <white>{0}</white> in world <white>{1}</white>."
     no-flag: "<red>There is no flag <white>{0}</white>."
+    changed: "<red>Region <white>{0}</white> has changed in the meantime. <gray>Nothing was done - have another look at it."
+    flag-changed: "<red>Somebody has changed the flag <white>{0}</white> of region <white>{1}</white> in the meantime: it is <white>{2}</white> now. <gray>Nothing was done."
+    flag-gone: "<red>Somebody has removed the flag <white>{0}</white> from region <white>{1}</white> in the meantime. <gray>Nothing was done."
     orphaned-flag: "<red>The plugin that knows the flag <white>{0}</white> is missing."
     flag-value: "<red><white>{0}</white> is no value for the flag <white>{1}</white>. <gray>WorldGuard: {2}"
     place-elsewhere: "<red>For <white>{0}</white> you have to be in world <white>{1}</white>: WorldGuard takes the world from you."
@@ -186,6 +193,7 @@ worldguard:
       last: "<gold>{0}</gold> <gray>left at <white>{1}</white> in <white>{2}</white>:"
       none: "<gray>There is no region there."
       region: "<gray>Region <gold>{0}</gold>, priority <white>{1}</white>, {2}"
+      groups-unknown: "<yellow>Groups belong to regions here. Whether {0} is in one of them, WorldGuard does not know while they are offline."
       because: " <dark_gray>-</dark_gray> {0}"
     info:
       header: "<gold>{0}</gold> <gray>in world <white>{1}"
@@ -251,6 +259,8 @@ worldguard:
       bypass-no-lore: "<gray>The regions count for them."
       bypass-unknown: "<white>Bypass: unknown"
       bypass-unknown-lore: "<gray>Whether they have the bypass permission\n<gray>is only known while they are online."
+      groups-unknown: "<white>Groups: unknown"
+      groups-unknown-lore: "<gray>Groups belong to regions here. WorldGuard\n<gray>does not know whether they are in one of\n<gray>them while they are offline."
       no-regions: "<white>There is no region here"
       no-regions-lore: "<gray>What counts is the whole world."
       only-parent: "<gray>Is not here itself: a region here\n<gray>inherits from it."
@@ -302,7 +312,7 @@ worldguard:
       no-children: "<gray>No other region inherits from it."
       child: "<yellow>1 region inherits from it. It stays,\n<yellow>without what it had from this one."
       children: "<yellow>{0} regions inherit from it. They stay,\n<yellow>without what they had from this one."
-      no-way-back: "<red>There is no way back - but everything it\n<red>was is in the audit log.\n<gray>The blocks in it stay as they are."
+      no-way-back: "<red>There is no way back. Its shape, people and\n<red>flags are kept in the audit log.\n<gray>The blocks in it stay as they are."
     people:
       title-owner: "<dark_green>Owners of {0}"
       title-member: "<dark_green>Members of {0}"
@@ -324,6 +334,8 @@ worldguard:
       remove-member: "<gray>Then no member of <white>{0}</white> any more:\n<gray>building there ends, unless they are\n<gray>an owner as well."
       global-title: "<red>Protect the whole world?"
       global-warning: "<gray>Outside of regions, <white>{0}</white> would be\n<gray>the only one who may build in this world.\n<gray>Everybody else could not any more."
+      global-open-title: "<red>Open the whole world?"
+      global-open-warning: "<white>{0}</white> <gray>is the last one here. After that\n<red>everybody may build <gray>in this world, wherever\n<gray>no region and no flag says otherwise."
     flags:
       title: "<dark_green>Flags of {0}"
       set: "<white>{0}: "
@@ -344,6 +356,8 @@ worldguard:
       number: "Number - empty: not set"
       set: "Values with commas - empty: not set"
       location: "\"here\" or x,y,z - empty: not set"
+      empty: "<yellow>It is set, but to nothing."
+      remove: "Take the flag off the region"
       use-members: "<yellow>To let somebody build, make them a member instead: this flag opens or closes the region for everybody it counts for."
       global: "<yellow>Counts in the whole world, wherever no region says otherwise."
       global-title: "<yellow>{0} = {1} for the whole world?"

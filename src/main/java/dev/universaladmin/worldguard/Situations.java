@@ -7,20 +7,24 @@ import dev.universaladmin.worldguard.region.Situation;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.entity.Player;
+import org.bukkit.command.CommandSender;
 
-/** Asks WorldGuard about a player where they are, or where they were when they left. */
+/**
+ * Asks WorldGuard about a player where they are, or where they were when they left. Whoever may not see them - vanished
+ * staff - gets the answer for somebody who is not on the server, in the same words.
+ */
 public final class Situations {
 
     /** Where players are. */
     public interface Whereabouts {
 
-        /** Where somebody who is on this server is right now. */
-        Optional<Place> now(UUID player);
+        /** Where somebody is right now; empty if they are not on this server or {@code viewer} must not know that they are. */
+        Optional<Place> now(UUID player, CommandSender viewer);
 
-        /** Where somebody was when they left this server. Reads their file. */
+        /**
+         * Where somebody was when they left this server the last time - also if they are back by now. Empty if nobody
+         * knows. Can read their file.
+         */
         Optional<Place> last(UUID player);
     }
 
@@ -34,42 +38,22 @@ public final class Situations {
         this.whereabouts = whereabouts;
     }
 
-    /** At once for somebody who is on this server; empty for anybody else. Main thread. */
-    public Optional<Situation> now(UUID player) {
-        return whereabouts.now(player).map(place -> regions.at(player, place));
+    /** At once for somebody who is on this server, as far as {@code viewer} knows; empty for anybody else. Main thread. */
+    public Optional<Situation> now(UUID player, CommandSender viewer) {
+        return whereabouts.now(player, viewer).map(place -> regions.at(player, place, true));
     }
 
     /**
      * Also for somebody who is not here: at the place where they left. Empty if there is none, or if its world is not
      * loaded any more. Reading that, and an offline player's groups, can take the disk - off the main thread.
      */
-    public CompletableFuture<Optional<Situation>> of(UUID player) {
-        Optional<Situation> now = now(player);
+    public CompletableFuture<Optional<Situation>> of(UUID player, CommandSender viewer) {
+        Optional<Situation> now = now(player, viewer);
         if (now.isPresent()) {
             return CompletableFuture.completedFuture(now);
         }
         return scheduler.supplyAsync(() -> whereabouts.last(player)
                 .filter(place -> regions.world(place.world()).isPresent())
-                .map(place -> regions.at(player, place)));
-    }
-
-    static Whereabouts server() {
-        return new Whereabouts() {
-
-            @Override
-            public Optional<Place> now(UUID player) {
-                return Optional.ofNullable(Bukkit.getPlayer(player)).map(Player::getLocation).map(Situations::place);
-            }
-
-            @Override
-            public Optional<Place> last(UUID player) {
-                return Optional.ofNullable(Bukkit.getOfflinePlayer(player).getLocation())
-                        .filter(Location::isWorldLoaded).map(Situations::place);
-            }
-        };
-    }
-
-    private static Place place(Location location) {
-        return new Place(location.getWorld().getName(), location.getX(), location.getY(), location.getZ());
+                .map(place -> regions.at(player, place, false)));
     }
 }

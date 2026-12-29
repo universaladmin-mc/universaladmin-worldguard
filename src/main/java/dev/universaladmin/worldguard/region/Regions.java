@@ -25,8 +25,8 @@ public interface Regions {
     /** Every region that names somebody as owner or member itself. Goes through all of them; any thread. */
     List<RegionKey> of(UUID player);
 
-    /** How many regions inherit from this one directly. Goes through all of them; any thread. */
-    int children(RegionKey region);
+    /** The ids of the regions that inherit from this one directly, sorted. Goes through all of them; any thread. */
+    List<String> children(RegionKey region);
 
     /** {@code __global__} is always there: WorldGuard makes it as soon as something is set on it. */
     Optional<Region> find(RegionKey region);
@@ -38,8 +38,13 @@ public interface Regions {
 
     Optional<FlagInfo> flag(String name);
 
-    /** Asks WorldGuard about {@code player}, who may be offline. */
-    Situation at(UUID player, Place place);
+    /**
+     * Asks WorldGuard about {@code player}.
+     *
+     * @param here {@code false} for somebody who is not on the server - or whose being there must not be noticed: the
+     *             answer then only has what is known about somebody who is offline
+     */
+    Situation at(UUID player, Place place, boolean here);
 
     boolean contains(RegionKey region, int x, int y, int z);
 

@@ -49,9 +49,16 @@ public final class FakeRegions implements Regions {
 
     public RegionKey region(String world, String id, int priority, String parent) {
         RegionKey key = new RegionKey(world, id);
-        regions.put(key, new Region(key, Region.Shape.CUBOID, new Point(0, 60, 0), new Point(15, 80, 15), priority, parent,
+        regions.put(key, new Region(key, Region.Shape.CUBOID, new Point(0, 60, 0), new Point(15, 80, 15), List.of(), priority, parent,
                 People.NOBODY, People.NOBODY, Map.of(), false));
         return key;
+    }
+
+    /** What {@code /rg redefine} does, and what is left of a region that somebody deletes and makes again somewhere else. */
+    public void move(RegionKey key, int blocks) {
+        Region region = regions.get(key);
+        regions.put(key, new Region(key, region.shape(), new Point(region.min().x() + blocks, 60, 0), new Point(region.max().x() + blocks, 80, 15),
+                region.corners(), region.priority(), region.parent(), region.owners(), region.members(), region.flags(), false));
     }
 
     @Override
@@ -80,15 +87,15 @@ public final class FakeRegions implements Regions {
     }
 
     @Override
-    public int children(RegionKey region) {
+    public List<String> children(RegionKey region) {
         offMainThread();
-        return (int) regions.values().stream().filter(other -> region.id().equals(other.parent())).count();
+        return regions.values().stream().filter(other -> region.id().equals(other.parent())).map(other -> other.key().id()).toList();
     }
 
     @Override
     public Optional<Region> find(RegionKey region) {
         if (region.global()) {
-            return Optional.of(regions.getOrDefault(region, new Region(region, Region.Shape.NONE, null, null, 0, null,
+            return Optional.of(regions.getOrDefault(region, new Region(region, Region.Shape.NONE, null, null, List.of(), 0, null,
                     People.NOBODY, People.NOBODY, Map.of(), false)));
         }
         return Optional.ofNullable(regions.get(region));
@@ -110,8 +117,8 @@ public final class FakeRegions implements Regions {
     }
 
     @Override
-    public Situation at(UUID player, Place place) {
-        return new Situation(place, RegionWorld.State.ON, null, List.of(), List.of());
+    public Situation at(UUID player, Place place, boolean here) {
+        return new Situation(place, here, RegionWorld.State.ON, here ? false : null, false, List.of(), List.of());
     }
 
     @Override
@@ -187,14 +194,14 @@ public final class FakeRegions implements Regions {
         regions.remove(region);
         for (Region child : new ArrayList<>(regions.values())) {
             if (region.id().equals(child.parent())) {
-                regions.put(child.key(), new Region(child.key(), child.shape(), child.min(), child.max(), child.priority(), null,
+                regions.put(child.key(), new Region(child.key(), child.shape(), child.min(), child.max(), child.corners(), child.priority(), null,
                         child.owners(), child.members(), child.flags(), false));
             }
         }
     }
 
     private void put(Region region, int priority, People owners, People members, Map<String, FlagValue> flags) {
-        regions.put(region.key(), new Region(region.key(), region.shape(), region.min(), region.max(), priority, region.parent(),
+        regions.put(region.key(), new Region(region.key(), region.shape(), region.min(), region.max(), region.corners(), priority, region.parent(),
                 owners, members, flags, region.temporary()));
     }
 

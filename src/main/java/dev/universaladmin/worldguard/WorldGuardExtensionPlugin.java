@@ -31,8 +31,12 @@ public final class WorldGuardExtensionPlugin extends JavaPlugin {
             refuse("WorldGuard did not start - UniversalAdminWorldGuard needs it and disables itself. What went wrong is above in this log.");
             return;
         }
+        ServerWhereabouts whereabouts = new ServerWhereabouts();
+        getServer().getPluginManager().registerEvents(whereabouts, this);
+        getServer().getPluginManager().registerEvents(new NeededPlugins(gone ->
+                refuse(gone + " is switched off - UniversalAdminWorldGuard needs it and disables itself.")), this);
         MessageBundles.register(this, universalAdmin.get().messages(), "en_US", "de_DE");
-        universalAdmin.get().extensions().register(this, new WorldGuardModule(new WorldGuardRegions(), Situations.server()));
+        universalAdmin.get().extensions().register(this, new WorldGuardModule(new WorldGuardRegions(), whereabouts));
         universalAdmin.get().extensions().updatesFrom(this, "universaladmin-mc/universaladmin-worldguard", "universaladmin-worldguard-");
     }
 

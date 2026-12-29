@@ -9,6 +9,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.worldguard.region.Change;
 import dev.universaladmin.worldguard.region.FlagInfo;
+import dev.universaladmin.worldguard.region.FlagValue;
 import dev.universaladmin.worldguard.region.InvalidFlagValueException;
 import dev.universaladmin.worldguard.region.People;
 import dev.universaladmin.worldguard.region.Person;
@@ -19,18 +20,22 @@ import dev.universaladmin.worldguard.region.Regions;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * What staff can change about a region. The changes happen on the main thread, where WorldGuard's own commands make
- * them, too; WorldGuard saves them on its own. Every action looks the region up again: it may be gone since the page
- * was drawn.
+ * them, too; WorldGuard saves them on its own. Every action looks the region up again and compares it with what staff
+ * saw when they decided: since then it may be gone, be another one with the same name, or have been changed by somebody
+ * else.
  */
 public final class RegionActions {
+
+    /** The database keeps an entry's metadata in one field of 64 KB: five lists of this length fit. */
+    static final int LONGEST_LIST = 10_000;
 
     private RegionActions() {
     }
@@ -39,10 +44,16 @@ public final class RegionActions {
         return ActionResult.failure(FailureReason.NOT_FOUND, MessageKey.of("worldguard.error.no-region"), region.id(), region.world());
     }
 
-    /** Runs {@code change} on the main thread with the region as it is by then. */
+    private static <R> ActionResult<R> changed(RegionKey region) {
+        return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.changed"), region.id());
+    }
+
+    /** Runs {@code change} on the main thread with the region as it is by then, if it still is the one that was shown. */
     private static <R> CompletableFuture<ActionResult<R>> change(
-            Regions regions, TaskScheduler scheduler, RegionKey key, Function<Region, ActionResult<R>> change) {
-        return scheduler.supplyOnMainThread(() -> regions.find(key).map(change).orElseGet(() -> gone(key)));
+            Regions regions, TaskScheduler scheduler, Region shown, Function<Region, ActionResult<R>> change) {
+        return scheduler.supplyOnMainThread(() -> regions.find(shown.key())
+                .map(region -> region.samePlace(shown) ? change.apply(region) : RegionActions.<R>changed(shown.key()))
+                .orElseGet(() -> gone(shown.key())));
     }
 
     /** Sets a flag, or takes it off the region. */
@@ -63,13 +74,20 @@ public final class RegionActions {
 
         @Override
         public CompletableFuture<ActionResult<Change>> execute(ActionContext context, SetFlagInput input) {
-            return change(regions, scheduler, input.region(), region -> {
+            return change(regions, scheduler, input.shown(), region -> {
                 Optional<FlagInfo> flag = regions.flag(input.flag());
                 if (flag.isEmpty()) {
                     return ActionResult.failure(FailureReason.NOT_FOUND, MessageKey.of("worldguard.error.no-flag"), input.flag());
                 }
                 if (flag.get().type() == FlagInfo.Type.ORPHANED) {
                     return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.orphaned-flag"), input.flag());
+                }
+                FlagValue now = region.flags().get(input.flag());
+                if (!Objects.equals(now, input.before())) {
+                    return now == null
+                            ? ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.flag-gone"), input.flag(), region.key().id())
+                            : ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.flag-changed"),
+                                    input.flag(), region.key().id(), now.toString());
                 }
                 Change change;
                 try {
@@ -106,11 +124,17 @@ public final class RegionActions {
 
         @Override
         public CompletableFuture<ActionResult<Change>> execute(ActionContext context, SetPriorityInput input) {
-            return change(regions, scheduler, input.region(), region -> input.region().global()
+            return change(regions, scheduler, input.shown(), region -> {
+                if (input.region().global()) {
                     // It counts below every other region, whatever its number says.
-                    ? ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.global-priority"))
-                    : ActionResult.success(regions.setPriority(input.region(), input.priority()),
-                            MessageKey.of("worldguard.result.priority-set"), region.key().id(), Integer.toString(input.priority())));
+                    return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.global-priority"));
+                }
+                if (region.priority() != input.shown().priority()) {
+                    return changed(region.key());
+                }
+                return ActionResult.success(regions.setPriority(input.region(), input.priority()),
+                        MessageKey.of("worldguard.result.priority-set"), region.key().id(), Integer.toString(input.priority()));
+            });
         }
     }
 
@@ -134,7 +158,11 @@ public final class RegionActions {
 
         @Override
         public CompletableFuture<ActionResult<Void>> execute(ActionContext context, PersonInput input) {
-            return change(regions, scheduler, input.region(), region -> {
+            return change(regions, scheduler, input.shown(), region -> {
+                // Whether the first one is added or the last one removed decides there whether a whole world is protected.
+                if (region.key().global() && !(region.owners().equals(input.shown().owners()) && region.members().equals(input.shown().members()))) {
+                    return changed(region.key());
+                }
                 People people = region.people(input.role());
                 if (people.has(input.person()) == add) {
                     return ActionResult.failure(FailureReason.CONFLICT,
@@ -153,10 +181,11 @@ public final class RegionActions {
     }
 
     /**
-     * Deletes a region. WorldGuard rebuilds its search tree for that and does it off the main thread itself. The
-     * result is the region as it was: with it in the audit log it can be made again.
+     * Deletes a region, if it still is in every way what staff were asked about. WorldGuard rebuilds its search tree for
+     * that and does it off the main thread itself. The result is the region as it was: with it in the audit log it can
+     * be made again.
      */
-    public static final class Delete implements Action<RegionKey, Region> {
+    public static final class Delete implements Action<DeleteInput, Deleted> {
 
         private final Regions regions;
         private final RegionIndex index;
@@ -174,21 +203,27 @@ public final class RegionActions {
         }
 
         @Override
-        public CompletableFuture<ActionResult<Region>> execute(ActionContext context, RegionKey key) {
+        public CompletableFuture<ActionResult<Deleted>> execute(ActionContext context, DeleteInput input) {
+            RegionKey key = input.region();
             if (key.global()) {
                 return CompletableFuture.completedFuture(
                         ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("worldguard.error.global-delete")));
             }
-            return scheduler.supplyOnMainThread(() -> regions.find(key)).thenCompose(found -> {
-                if (found.isEmpty()) {
-                    return CompletableFuture.completedFuture(RegionActions.<Region>gone(key));
-                }
-                return scheduler.supplyAsync(() -> {
-                    regions.delete(key);
-                    index.forget(key.world());
-                    return ActionResult.success(found.get(), MessageKey.of("worldguard.result.deleted"), key.id(), key.world());
-                });
-            });
+            return scheduler.supplyAsync(() -> regions.children(key)).thenCompose(children ->
+                    scheduler.supplyOnMainThread(() -> regions.find(key)).thenCompose(found -> {
+                        if (found.isEmpty()) {
+                            return CompletableFuture.completedFuture(RegionActions.<Deleted>gone(key));
+                        }
+                        if (!found.get().equals(input.shown()) || !children.equals(input.children())) {
+                            return CompletableFuture.completedFuture(RegionActions.<Deleted>changed(key));
+                        }
+                        return scheduler.supplyAsync(() -> {
+                            regions.delete(key);
+                            index.forget(key.world());
+                            return ActionResult.success(new Deleted(found.get(), children),
+                                    MessageKey.of("worldguard.result.deleted"), key.id(), key.world());
+                        });
+                    }));
         }
     }
 
@@ -197,28 +232,43 @@ public final class RegionActions {
         return input.person() instanceof Person.Known known ? Map.of("player", known.id().toString()) : Map.of();
     }
 
-    /** All that a region was, for the audit log: enough to make it again. */
-    public static Map<String, Object> everything(Region region) {
+    /** What a deleted region was, for the audit log: enough to make it again, unless a list is longer than any usual one. */
+    public static Map<String, Object> everything(Deleted deleted) {
+        Region region = deleted.region();
         Map<String, Object> all = new LinkedHashMap<>();
         all.put("shape", region.shape().name().toLowerCase(Locale.ROOT));
         if (region.min() != null) {
             all.put("from", region.min().toString());
             all.put("to", region.max().toString());
         }
+        putIfAny(all, "corners", "; ", region.corners().stream().map(Region.Corner::toString));
         all.put("priority", region.priority());
         if (region.parent() != null) {
             all.put("parent", region.parent());
         }
-        putIfAny(all, "owners", region.owners().all().stream().map(RegionActions::text));
-        putIfAny(all, "members", region.members().all().stream().map(RegionActions::text));
-        putIfAny(all, "flags", region.flags().entrySet().stream().map(flag -> flag.getKey() + "=" + flag.getValue()));
+        putIfAny(all, "children", ", ", deleted.children().stream());
+        putIfAny(all, "owners", ", ", region.owners().all().stream().map(RegionActions::text));
+        putIfAny(all, "members", ", ", region.members().all().stream().map(RegionActions::text));
+        putIfAny(all, "flags", ", ", region.flags().entrySet().stream().map(flag -> flag.getKey() + "=" + flag.getValue()));
         return all;
     }
 
-    private static void putIfAny(Map<String, Object> all, String key, Stream<String> values) {
-        String joined = values.collect(Collectors.joining(", "));
+    /** As many of them as fit, and how many do not. */
+    private static void putIfAny(Map<String, Object> all, String key, String between, Stream<String> values) {
+        StringBuilder joined = new StringBuilder();
+        int left = 0;
+        for (String value : values.toList()) {
+            if (left > 0 || joined.length() + between.length() + value.length() > LONGEST_LIST) {
+                left++;
+            } else {
+                joined.append(joined.isEmpty() ? "" : between).append(value);
+            }
+        }
+        if (left > 0) {
+            joined.append(" (and ").append(left).append(" more)");
+        }
         if (!joined.isEmpty()) {
-            all.put(key, joined);
+            all.put(key, joined.toString());
         }
     }
 

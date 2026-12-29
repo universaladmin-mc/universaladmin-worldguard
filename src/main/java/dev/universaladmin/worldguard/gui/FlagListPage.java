@@ -108,7 +108,8 @@ final class FlagListPage extends PagedPage<FlagInfo> {
         }
         lore.add(gui.texts().text("worldguard.gui.click-to-change"));
         return new GuiButton(GuiItem.of(icon(flag, value), name, lore), WorldGuardPermissions.FLAGS,
-                click -> FlagForm.open(gui, click.viewer(), region.key(), flag, value, afterwards));
+                click -> gui.lookAgain(click.viewer(), region,
+                        now -> FlagForm.open(gui, click.viewer(), now, flag, afterwards), afterwards));
     }
 
     /** Lime and red dye for what is allowed and denied, a sign of its own for other values, grey for nothing. */

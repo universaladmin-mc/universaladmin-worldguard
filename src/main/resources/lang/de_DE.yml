@@ -20,6 +20,8 @@ worldguard:
     member-global: "<gray>Mitglied der ganzen Welt <white>({0})"
     stranger: "<gray>Kein Mitglied der Region <white>{0}"
     stranger-global: "<gray>Die ganze Welt ist geschützt,\n<gray>und hier fehlt die Mitgliedschaft: <white>{0}"
+    stranger-by-name: "<gray>Nicht namentlich in Region <white>{0}</white>,\n<gray>und die Gruppen sind offline unbekannt"
+    stranger-by-name-global: "<gray>Die ganze Welt ist geschützt. Nicht namentlich\n<gray>in <white>{0}</white>, Gruppen sind offline unbekannt"
     nothing-here: "<gray>Keine Region schützt diese Stelle."
     world-off: "<gray>In dieser Welt sind Regionen ausgeschaltet."
     world-broken: "<gray>WorldGuard konnte die Regionen dieser Welt\n<gray>nicht laden und verbietet alles."
@@ -28,6 +30,7 @@ worldguard:
     owner: "<gold>Besitzer</gold>"
     member: "<green>Mitglied</green>"
     none: "<gray>weder Besitzer noch Mitglied</gray>"
+    none-by-name: "<gray>namentlich weder Besitzer noch Mitglied</gray>"
   group:
     all: "<white>alle"
     members: "<white>Mitglieder und Besitzer"
@@ -40,6 +43,7 @@ worldguard:
     good: "<green>{0}"
     bad: "<red>{0}"
     value: "<aqua>{0}"
+    empty: "<aqua>(leer)"
     # Was WorldGuards eigene Flags bewirken. Die Flags anderer Plugins stehen ohne Text da.
     help:
       build: "<gray>Bauen und fast alles andere."
@@ -158,6 +162,9 @@ worldguard:
   error:
     no-region: "<red>In der Welt <white>{1}</white> gibt es keine Region <white>{0}</white>."
     no-flag: "<red>Es gibt kein Flag <white>{0}</white>."
+    changed: "<red>Die Region <white>{0}</white> hat sich inzwischen geändert. <gray>Es ist nichts passiert - sieh sie dir noch einmal an."
+    flag-changed: "<red>Jemand hat das Flag <white>{0}</white> der Region <white>{1}</white> inzwischen geändert: Es ist jetzt <white>{2}</white>. <gray>Es ist nichts passiert."
+    flag-gone: "<red>Jemand hat das Flag <white>{0}</white> inzwischen von der Region <white>{1}</white> entfernt. <gray>Es ist nichts passiert."
     orphaned-flag: "<red>Das Plugin, das das Flag <white>{0}</white> kennt, fehlt."
     flag-value: "<red><white>{0}</white> passt nicht zum Flag <white>{1}</white>. <gray>WorldGuard: {2}"
     place-elsewhere: "<red>Für <white>{0}</white> musst du in der Welt <white>{1}</white> sein: WorldGuard nimmt die Welt, in der du stehst."
@@ -186,6 +193,7 @@ worldguard:
       last: "<gold>{0}</gold> <gray>war zuletzt bei <white>{1}</white> in <white>{2}</white>:"
       none: "<gray>Dort ist keine Region."
       region: "<gray>Region <gold>{0}</gold>, Priorität <white>{1}</white>, {2}"
+      groups-unknown: "<yellow>Zu Regionen hier gehören Gruppen. Ob {0} in einer davon ist, weiß WorldGuard nicht, solange der Spieler offline ist."
       because: " <dark_gray>-</dark_gray> {0}"
     info:
       header: "<gold>{0}</gold> <gray>in der Welt <white>{1}"
@@ -251,6 +259,8 @@ worldguard:
       bypass-no-lore: "<gray>Die Regionen gelten für diesen Spieler."
       bypass-unknown: "<white>Bypass: unbekannt"
       bypass-unknown-lore: "<gray>Ob ein Spieler die Berechtigung dafür hat,\n<gray>steht nur fest, solange er online ist."
+      groups-unknown: "<white>Gruppen: unbekannt"
+      groups-unknown-lore: "<gray>Zu Regionen hier gehören Gruppen. Ob ein\n<gray>Spieler in einer davon ist, weiß WorldGuard\n<gray>nicht, solange er offline ist."
       no-regions: "<white>Hier ist keine Region"
       no-regions-lore: "<gray>Es gilt, was für die ganze Welt gilt."
       only-parent: "<gray>Ist nicht selbst hier: Eine Region hier\n<gray>erbt von ihr."
@@ -302,7 +312,7 @@ worldguard:
       no-children: "<gray>Keine andere Region erbt von ihr."
       child: "<yellow>1 Region erbt von ihr. Sie bleibt, ohne\n<yellow>das, was sie von dieser hatte."
       children: "<yellow>{0} Regionen erben von ihr. Sie bleiben,\n<yellow>ohne das, was sie von dieser hatten."
-      no-way-back: "<red>Rückgängig geht das nicht - aber alles, was\n<red>sie war, steht im Audit-Log.\n<gray>Die Blöcke darin bleiben, wie sie sind."
+      no-way-back: "<red>Rückgängig geht das nicht. Form, Personen\n<red>und Flags bleiben im Audit-Log stehen.\n<gray>Die Blöcke darin bleiben, wie sie sind."
     people:
       title-owner: "<dark_green>Besitzer von {0}"
       title-member: "<dark_green>Mitglieder von {0}"
@@ -324,6 +334,8 @@ worldguard:
       remove-member: "<gray>Dann nicht mehr Mitglied von <white>{0}</white>:\n<gray>Bauen geht dort nur noch als Besitzer."
       global-title: "<red>Die ganze Welt schützen?"
       global-warning: "<gray>Außerhalb von Regionen dürfte dann nur noch\n<white>{0}</white> <gray>in dieser Welt bauen.\n<gray>Alle anderen könnten es nicht mehr."
+      global-open-title: "<red>Die ganze Welt freigeben?"
+      global-open-warning: "<white>{0}</white> <gray>ist der letzte Eintrag. Danach dürfen\n<red>alle in dieser Welt bauen<gray>, wo keine Region\n<gray>und kein Flag etwas anderes sagt."
     flags:
       title: "<dark_green>Flags von {0}"
       set: "<white>{0}: "
@@ -344,6 +356,8 @@ worldguard:
       number: "Zahl - leer: nicht gesetzt"
       set: "Werte mit Komma - leer: nicht gesetzt"
       location: "\"here\" oder x,y,z - leer: nicht gesetzt"
+      empty: "<yellow>Es ist gesetzt, aber leer."
+      remove: "Flag von der Region entfernen"
       use-members: "<yellow>Wer bauen soll, wird besser Mitglied: Dieses Flag öffnet oder schließt die Region für alle, für die es gilt."
       global: "<yellow>Gilt in der ganzen Welt, wo keine Region etwas anderes sagt."
       global-title: "<yellow>{0} = {1} in der ganzen Welt?"

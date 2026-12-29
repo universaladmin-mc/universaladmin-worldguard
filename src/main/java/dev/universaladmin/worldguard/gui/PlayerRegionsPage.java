@@ -26,7 +26,8 @@ import org.bukkit.entity.Player;
 
 /**
  * Why somebody cannot build: what WorldGuard lets a player do where they are, which region and flag decide it, and the
- * regions there by priority. For somebody who is not on the server, where they left it.
+ * regions there by priority. For somebody who is not on the server, or of whom the viewer must not know it, where they
+ * left it.
  */
 public final class PlayerRegionsPage extends AbstractGuiPage {
 
@@ -50,7 +51,7 @@ public final class PlayerRegionsPage extends AbstractGuiPage {
 
     @Override
     protected void renderContent(GuiRenderContext context) {
-        CompletableFuture<Optional<Situation>> asking = gui.situations().of(player.id());
+        CompletableFuture<Optional<Situation>> asking = gui.situations().of(player.id(), context.viewer());
         if (asking.isDone() && !asking.isCompletedExceptionally()) {
             draw(context, asking.join());
             return;
@@ -84,8 +85,7 @@ public final class PlayerRegionsPage extends AbstractGuiPage {
             return;
         }
         Situation situation = found.get();
-        boolean here = gui.platform().plugin().getServer().getPlayer(player.id()) != null;
-        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text(here ? "worldguard.gui.player.row.now" : "worldguard.gui.player.row.last",
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text(situation.here() ? "worldguard.gui.player.row.now" : "worldguard.gui.player.row.last",
                 situation.place().block(), situation.place().world()), answers(situation));
         List<GuiButton> regions = regions(situation);
         List<GuiButton> rest = GuiRows.place(view, viewer, 1, 0, GuiGlass.BLUE,
@@ -109,6 +109,10 @@ public final class PlayerRegionsPage extends AbstractGuiPage {
         String bypass = situation.bypass() == null ? "unknown" : situation.bypass() ? "yes" : "no";
         buttons.add(GuiButton.display(GuiItem.of(Boolean.TRUE.equals(situation.bypass()) ? Material.NETHER_STAR : Material.FIREWORK_STAR,
                 text("worldguard.gui.player.bypass-" + bypass), gui.texts().lines("worldguard.gui.player.bypass-" + bypass + "-lore"))));
+        if (situation.groupsUnknown()) {
+            buttons.add(GuiButton.display(GuiItem.of(Material.WHITE_BANNER, text("worldguard.gui.player.groups-unknown"),
+                    gui.texts().lines("worldguard.gui.player.groups-unknown-lore"))));
+        }
         return buttons;
     }
 
@@ -133,7 +137,7 @@ public final class PlayerRegionsPage extends AbstractGuiPage {
         int shown = situation.regions().size() <= MOST_REGIONS ? situation.regions().size() : MOST_REGIONS - 1;
         for (Situation.Here region : situation.regions().subList(0, shown)) {
             List<Component> lore = new ArrayList<>();
-            lore.add(text("worldguard.gui.regions.role", gui.texts().role(region.role())));
+            lore.add(text("worldguard.gui.regions.role", gui.texts().role(region)));
             lore.add(text("worldguard.gui.regions.priority", Integer.toString(region.priority())));
             if (!region.covers()) {
                 lore.addAll(gui.texts().lines("worldguard.gui.player.only-parent"));

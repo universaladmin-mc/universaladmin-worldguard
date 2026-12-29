@@ -20,6 +20,7 @@ import com.sk89q.worldguard.protection.util.NormativeOrders;
 import dev.universaladmin.worldguard.region.Answer;
 import dev.universaladmin.worldguard.region.Answer.Basis;
 import dev.universaladmin.worldguard.region.Question;
+import dev.universaladmin.worldguard.region.Role;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -299,5 +300,22 @@ class DecisionsTest {
         low.setFlag(Flags.PVP, ALLOW);
         high.setFlag(Flags.PVP, DENY);
         assertEquals(DENY, new FlagValueCalculator(List.of(high, low), null).queryState(SUBJECT, Flags.PVP));
+    }
+
+    /** Groups only matter as far as they could make somebody more than they are by name. */
+    @Test
+    void groupsThatCouldMakeADifference() {
+        ProtectedRegion street = region("street", 0);
+        ProtectedRegion house = region("house", 0);
+        setParent(house, street);
+        assertFalse(Decisions.moreByGroup(house, Role.NONE));
+
+        street.getMembers().addGroup("vip");
+        assertTrue(Decisions.moreByGroup(house, Role.NONE));
+        assertFalse(Decisions.moreByGroup(house, Role.MEMBER));
+
+        street.getOwners().addGroup("staff");
+        assertTrue(Decisions.moreByGroup(house, Role.MEMBER));
+        assertFalse(Decisions.moreByGroup(house, Role.OWNER));
     }
 }

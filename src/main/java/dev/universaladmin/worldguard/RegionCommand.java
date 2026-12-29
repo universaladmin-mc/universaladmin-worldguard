@@ -27,8 +27,6 @@ import java.util.UUID;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
 
 /**
  * {@code /admin region} opens the menu, {@code /admin region here [player]} says who may do what there and why,
@@ -128,18 +126,11 @@ final class RegionCommand extends BaseAdminCommand {
                     () -> invocation.usage(this));
             return;
         }
-        invocation.withPlayer(1, target -> {
-            Player online = Bukkit.getPlayer(target.id());
-            if (online != null && invocation.sender() instanceof Player viewer && !viewer.canSee(online)) {
-                invocation.reply("command.error.player-not-online", invocation.args().get(1));
-                return;
-            }
-            answer(invocation, target);
-        });
+        invocation.withPlayer(1, target -> answer(invocation, target));
     }
 
     private void answer(CommandInvocation invocation, PlayerRef player) {
-        gui.situations().of(player.id()).whenComplete((situation, error) -> invocation.environment().scheduler().runOnMainThread(() -> {
+        gui.situations().of(player.id(), invocation.sender()).whenComplete((situation, error) -> invocation.environment().scheduler().runOnMainThread(() -> {
             if (error != null) {
                 invocation.environment().logger().log(Level.WARNING, "Could not look up the regions around " + player.name(), error);
                 invocation.reply("command.error.internal");
@@ -153,13 +144,16 @@ final class RegionCommand extends BaseAdminCommand {
 
     private void answer(CommandInvocation invocation, PlayerRef player, Situation situation) {
         RegionTexts texts = new RegionTexts(invocation.messages());
-        invocation.line(Bukkit.getPlayer(player.id()) != null ? "worldguard.command.here.now" : "worldguard.command.here.last",
+        invocation.line(situation.here() ? "worldguard.command.here.now" : "worldguard.command.here.last",
                 player.name(), situation.place().block(), situation.place().world());
         if (situation.world() == RegionWorld.State.ON && situation.regions().isEmpty()) {
             invocation.line("worldguard.command.here.none");
         }
         for (Situation.Here region : situation.regions()) {
-            invocation.line("worldguard.command.here.region", region.id(), Integer.toString(region.priority()), texts.role(region.role()));
+            invocation.line("worldguard.command.here.region", region.id(), Integer.toString(region.priority()), texts.role(region));
+        }
+        if (situation.groupsUnknown()) {
+            invocation.line("worldguard.command.here.groups-unknown", player.name());
         }
         for (Question question : Question.values()) {
             invocation.send(texts.verdict(situation, question).append(

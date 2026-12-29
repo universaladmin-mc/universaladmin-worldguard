@@ -3,6 +3,7 @@ package dev.universaladmin.worldguard.bridge;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.math.Vector3;
 import com.sk89q.worldedit.util.Location;
 import com.sk89q.worldedit.world.World;
 import com.sk89q.worldguard.LocalPlayer;
@@ -18,6 +19,7 @@ import com.sk89q.worldguard.protection.flags.FlagContext;
 import com.sk89q.worldguard.protection.flags.Flags;
 import com.sk89q.worldguard.protection.flags.InvalidFlagFormat;
 import com.sk89q.worldguard.protection.flags.LocationFlag;
+import com.sk89q.worldguard.protection.flags.MapFlag;
 import com.sk89q.worldguard.protection.flags.NumberFlag;
 import com.sk89q.worldguard.protection.flags.RegionGroup;
 import com.sk89q.worldguard.protection.flags.RegionGroupFlag;
@@ -25,6 +27,7 @@ import com.sk89q.worldguard.protection.flags.RegistryFlag;
 import com.sk89q.worldguard.protection.flags.SetFlag;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import com.sk89q.worldguard.protection.flags.StringFlag;
+import com.sk89q.worldguard.protection.flags.VectorFlag;
 import com.sk89q.worldguard.protection.flags.registry.UnknownFlag;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.managers.RemovalStrategy;
@@ -48,6 +51,8 @@ import dev.universaladmin.worldguard.region.RegionWorld;
 import dev.universaladmin.worldguard.region.Regions;
 import dev.universaladmin.worldguard.region.Role;
 import dev.universaladmin.worldguard.region.Situation;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -60,6 +65,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 /** {@link Regions} from the WorldGuard that runs on this server. The only class besides {@link Decisions} that knows it. */
@@ -114,9 +120,10 @@ public final class WorldGuardRegions implements Regions {
     }
 
     @Override
-    public int children(RegionKey key) {
-        return manager(key.world()).map(manager -> (int) manager.getRegions().values().stream()
-                .filter(region -> region.getParent() != null && region.getParent().getId().equals(key.id())).count()).orElse(0);
+    public List<String> children(RegionKey key) {
+        return manager(key.world()).map(manager -> manager.getRegions().values().stream()
+                .filter(region -> region.getParent() != null && region.getParent().getId().equals(key.id()))
+                .map(ProtectedRegion::getId).sorted().toList()).orElse(List.of());
     }
 
     @Override
@@ -128,7 +135,7 @@ public final class WorldGuardRegions implements Regions {
         ProtectedRegion region = manager.get().getRegion(key.id());
         if (region == null) {
             return key.global()
-                    ? Optional.of(new Region(key, Region.Shape.NONE, null, null, 0, null, People.NOBODY, People.NOBODY, Map.of(), false))
+                    ? Optional.of(new Region(key, Region.Shape.NONE, null, null, List.of(), 0, null, People.NOBODY, People.NOBODY, Map.of(), false))
                     : Optional.empty();
         }
         boolean physical = region.isPhysicalArea();
@@ -136,6 +143,8 @@ public final class WorldGuardRegions implements Regions {
                 : region instanceof ProtectedPolygonalRegion ? Region.Shape.POLYGON : Region.Shape.CUBOID;
         return Optional.of(new Region(new RegionKey(key.world(), region.getId()), shape,
                 physical ? point(region.getMinimumPoint()) : null, physical ? point(region.getMaximumPoint()) : null,
+                shape != Region.Shape.POLYGON ? List.of()
+                        : region.getPoints().stream().map(corner -> new Region.Corner(corner.x(), corner.z())).toList(),
                 region.getPriority(), region.getParent() == null ? null : region.getParent().getId(),
                 people(region.getOwners()), people(region.getMembers()), flags(region), region.isTransient()));
     }
@@ -172,6 +181,7 @@ public final class WorldGuardRegions implements Regions {
             case StringFlag text -> FlagInfo.Type.TEXT;
             case SetFlag<?> set -> FlagInfo.Type.SET;
             case LocationFlag location -> FlagInfo.Type.LOCATION;
+            case VectorFlag place -> FlagInfo.Type.LOCATION;
             default -> FlagInfo.Type.OTHER;
         };
         RegionGroupFlag group = flag.getRegionGroupFlag();
@@ -206,7 +216,16 @@ public final class WorldGuardRegions implements Regions {
     }
 
     /** A value the way it can be typed again; one of the {@link #choices} if the flag has some. */
+    @SuppressWarnings("unchecked")
     static <T> String text(Flag<T> flag, T value) {
+        if (value instanceof Vector3 place) {
+            return number(place.x()) + "," + number(place.y()) + "," + number(place.z());
+        }
+        if (flag instanceof MapFlag<?, ?> && value instanceof Map<?, ?> map) {
+            MapFlag<Object, Object> entries = (MapFlag<Object, Object>) (Flag<?>) flag;
+            return map.entrySet().stream().map(entry -> text(entries.getKeyFlag(), entry.getKey()) + "=" + text(entries.getValueFlag(), entry.getValue()))
+                    .sorted().collect(Collectors.joining(","));
+        }
         if (value instanceof Location location) {
             String place = number(location.getX()) + "," + number(location.getY()) + "," + number(location.getZ());
             return location.getYaw() == 0 && location.getPitch() == 0 ? place
@@ -218,7 +237,8 @@ public final class WorldGuardRegions implements Regions {
         Object saved = flag.marshal(value);
         String text = saved instanceof Collection<?> several
                 ? several.stream().map(String::valueOf).sorted().collect(Collectors.joining(", ")) : String.valueOf(saved);
-        return text.replace("\n", "\\n");
+        // As WorldGuard reads it: \n is a new line, and \\n are the two characters themselves.
+        return text.replace("\\n", "\\\\n").replace("\n", "\\n");
     }
 
     private static String number(double value) {
@@ -233,24 +253,30 @@ public final class WorldGuardRegions implements Regions {
             throw new InvalidFlagValueException("Unknown flag: " + name);
         }
         Player player = sender == null ? null : Bukkit.getPlayer(sender);
-        if (value != null && flag instanceof LocationFlag && (player == null || !player.getWorld().getName().equals(key.world()))) {
-            throw InvalidFlagValueException.notInThatWorld();
-        }
         Actor actor = player == null
                 ? WorldGuardPlugin.inst().wrapCommandSender(Bukkit.getConsoleSender()) : WorldGuardPlugin.inst().wrapPlayer(player);
-        return set(changing(key), flag, value, group, actor);
+        return set(changing(key), flag, value, group, actor, player != null && player.getWorld().getName().equals(key.world()));
     }
 
-    private static <T> Change set(ProtectedRegion region, Flag<T> flag, String value, String group, Actor sender)
+    /** @param inThatWorld whether the sender is where the region is */
+    static <T> Change set(ProtectedRegion region, Flag<T> flag, String value, String group, Actor sender, boolean inThatWorld)
             throws InvalidFlagValueException {
+        Optional<FlagValue> before = value(region, flag);
         T parsed;
-        try {
-            parsed = value == null ? null
-                    : flag.parseInput(FlagContext.create().setSender(sender).setInput(value).setObject("region", region).build());
-        } catch (InvalidFlagFormat e) {
-            throw new InvalidFlagValueException(e.getMessage());
+        if (value == null) {
+            parsed = null;
+        } else if (before.isPresent() && before.get().text().equals(value)) {
+            // Only the group is another one. The text is not all of every value: places are rounded in it.
+            parsed = region.getFlag(flag);
+        } else if (flag instanceof LocationFlag && !inThatWorld) {
+            throw InvalidFlagValueException.notInThatWorld();
+        } else {
+            try {
+                parsed = flag.parseInput(FlagContext.create().setSender(sender).setInput(value).setObject("region", region).build());
+            } catch (InvalidFlagFormat e) {
+                throw new InvalidFlagValueException(e.getMessage());
+            }
         }
-        String before = value(region, flag).map(FlagValue::toString).orElse(null);
         region.setFlag(flag, parsed);
         RegionGroupFlag groups = flag.getRegionGroupFlag();
         if (groups != null) {
@@ -258,21 +284,21 @@ public final class WorldGuardRegions implements Regions {
             // Like WorldGuard's own command: the usual group is not written down.
             region.setFlag(groups, wanted == groups.getDefault() ? null : wanted);
         }
-        return new Change(before, value(region, flag).map(FlagValue::toString).orElse(null));
+        return new Change(before.map(FlagValue::toString).orElse(null), value(region, flag).map(FlagValue::toString).orElse(null));
     }
 
     // --- Who may do what ------------------------------------------------------------
 
     @Override
-    public Situation at(UUID playerId, Place place) {
+    public Situation at(UUID playerId, Place place, boolean isHere) {
         org.bukkit.World bukkitWorld = Bukkit.getWorld(place.world());
         if (bukkitWorld == null) {
             throw new IllegalArgumentException("World " + place.world() + " is not loaded");
         }
         World world = BukkitAdapter.adapt(bukkitWorld);
-        Player online = Bukkit.getPlayer(playerId);
+        Player online = isHere ? Bukkit.getPlayer(playerId) : null;
         LocalPlayer player = online != null
-                ? WorldGuardPlugin.inst().wrapPlayer(online) : WorldGuardPlugin.inst().wrapOfflinePlayer(Bukkit.getOfflinePlayer(playerId));
+                ? WorldGuardPlugin.inst().wrapPlayer(online) : WorldGuardPlugin.inst().wrapOfflinePlayer(absent(Bukkit.getOfflinePlayer(playerId)));
         Boolean bypass = online == null ? null : platform().getSessionManager().hasBypass(player, world);
 
         RegionManager manager = container().get(world);
@@ -294,10 +320,41 @@ public final class WorldGuardRegions implements Regions {
             });
         }
         BlockVector3 block = location.toVector().toBlockPoint();
+        // Whether WorldGuard knows the groups of somebody offline is up to the permissions plugin: with Vault it does,
+        // with Bukkit's permissions alone it says that there are none.
+        boolean noGroups = online == null && player.getGroups().length == 0;
         List<Situation.Here> regions = new ArrayList<>();
-        here.forEach(region -> regions.add(new Situation.Here(
-                region.getId(), region.getPriority(), Decisions.role(region, player), region.contains(block))));
-        return new Situation(place, state, bypass, List.copyOf(regions), List.copyOf(answers));
+        boolean groupsUnknown = false;
+        for (ProtectedRegion region : here) {
+            Role role = Decisions.role(region, player);
+            boolean unknown = noGroups && Decisions.moreByGroup(region, role);
+            groupsUnknown |= unknown;
+            regions.add(new Situation.Here(region.getId(), region.getPriority(), role, region.contains(block), unknown));
+        }
+        if (noGroups && state == RegionWorld.State.ON) {
+            ProtectedRegion global = manager.getRegion(RegionKey.GLOBAL);
+            groupsUnknown |= global != null && Decisions.moreByGroup(global, Decisions.role(global, player));
+        }
+        return new Situation(place, online != null, state, bypass, groupsUnknown, List.copyOf(regions), List.copyOf(answers));
+    }
+
+    /**
+     * Somebody the way Bukkit has them when they are not on the server. If they are, it hands out the player instead,
+     * and with it WorldGuard would find their groups - which would give away that they are here.
+     */
+    static OfflinePlayer absent(OfflinePlayer player) {
+        return (OfflinePlayer) Proxy.newProxyInstance(WorldGuardRegions.class.getClassLoader(), new Class<?>[] {OfflinePlayer.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getPlayer" -> null;
+                    case "isOnline", "isConnected" -> false;
+                    default -> {
+                        try {
+                            yield method.invoke(player, args);
+                        } catch (InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    }
+                });
     }
 
     /** What WorldGuard's own listener asks for when a player does it. */

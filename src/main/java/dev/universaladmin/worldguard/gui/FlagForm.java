@@ -7,9 +7,10 @@ import dev.universaladmin.worldguard.action.RegionActionIds;
 import dev.universaladmin.worldguard.action.SetFlagInput;
 import dev.universaladmin.worldguard.region.FlagInfo;
 import dev.universaladmin.worldguard.region.FlagValue;
-import dev.universaladmin.worldguard.region.RegionKey;
+import dev.universaladmin.worldguard.region.Region;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -21,32 +22,35 @@ final class FlagForm {
     static final String NOT_SET = "";
     private static final String VALUE = "value";
     private static final String GROUP = "group";
+    private static final String REMOVE = "remove";
     private static final int LONGEST_VALUE = 2000;
 
     private FlagForm() {
     }
 
-    /**
-     * @param before what the flag is on the region now, or {@code null}
-     */
-    static void open(RegionGui gui, Player viewer, RegionKey region, FlagInfo flag, FlagValue before, Runnable afterwards) {
-        open(gui, viewer, region, flag, before, null, afterwards);
+    /** @param region as it is now: what the flag is on it stands in the form */
+    static void open(RegionGui gui, Player viewer, Region region, FlagInfo flag, Runnable afterwards) {
+        open(gui, viewer, region, flag, region.flags().get(flag.name()), null, afterwards);
     }
 
     /**
      * @param shown what the form says at first
      * @param problem why it is back, or {@code null}
      */
-    private static void open(RegionGui gui, Player viewer, RegionKey region, FlagInfo flag, FlagValue shown, Component problem,
+    private static void open(RegionGui gui, Player viewer, Region region, FlagInfo flag, FlagValue shown, Component problem,
             Runnable afterwards) {
         RegionTexts texts = gui.texts();
-        GuiForm.Builder form = GuiForm.builder(texts.text("worldguard.gui.form.title", flag.name(), region.id()));
+        GuiForm.Builder form = GuiForm.builder(texts.text("worldguard.gui.form.title", flag.name(), region.key().id()));
+        boolean empty = isEmpty(region.flags().get(flag.name()));
         List<Component> about = new ArrayList<>(texts.linesIfAny("worldguard.flag.help." + flag.name()));
         if (flag.replacesMembers()) {
             about.addAll(texts.lines("worldguard.gui.form.use-members"));
         }
-        if (region.global()) {
+        if (region.key().global()) {
             about.addAll(texts.lines("worldguard.gui.form.global"));
+        }
+        if (empty) {
+            about.addAll(texts.lines("worldguard.gui.form.empty"));
         }
         if (problem != null) {
             about.addFirst(problem);
@@ -56,11 +60,17 @@ final class FlagForm {
         if (flag.choices().isEmpty()) {
             String now = shown == null ? "" : shown.text();
             form.text(VALUE, texts.text("worldguard.gui.form." + label(flag.type())), now, Math.max(LONGEST_VALUE, now.length()));
+            if (empty) {
+                form.toggle(REMOVE, texts.text("worldguard.gui.form.remove"), false);
+            }
         } else {
             List<GuiForm.Option> values = new ArrayList<>();
             values.add(new GuiForm.Option(NOT_SET, texts.text("worldguard.gui.form.not-set")));
             for (String choice : flag.choices()) {
                 values.add(new GuiForm.Option(choice, texts.value(new FlagValue(choice, null))));
+            }
+            if (shown != null && !flag.choices().contains(shown.text())) {
+                values.add(new GuiForm.Option(shown.text(), texts.value(shown)));
             }
             form.choice(VALUE, texts.text("worldguard.gui.form.value"), values, shown == null ? NOT_SET : shown.text());
         }
@@ -82,17 +92,32 @@ final class FlagForm {
         };
     }
 
-    /** What the form says as input of the action. */
-    static SetFlagInput input(RegionKey region, FlagInfo flag, GuiForm.Response response) {
+    /** A flag can be set to nothing: an empty deny-message, for example, is one that nobody reads. */
+    private static boolean isEmpty(FlagValue value) {
+        return value != null && value.text().isBlank();
+    }
+
+    /**
+     * What the form says as input of the action. A value that was not touched stays exactly what it is - an empty text
+     * does not mean "not set" then, and spaces at its ends belong to it.
+     */
+    static SetFlagInput input(Region region, FlagInfo flag, GuiForm.Response response) {
         String group = flag.usualGroup() == null ? null : response.textOrNull(GROUP);
-        return new SetFlagInput(region, flag.name(), response.textOrNull(VALUE), flag.usualGroup() != null && flag.usualGroup().equals(group) ? null : group);
+        FlagValue before = region.flags().get(flag.name());
+        boolean untouched = before != null && before.text().equals(response.text(VALUE)) && !response.toggle(REMOVE);
+        return new SetFlagInput(region, flag.name(), untouched ? before.text() : response.textOrNull(VALUE),
+                flag.usualGroup() != null && flag.usualGroup().equals(group) ? null : group);
     }
 
     /** A flag of {@code __global__} counts for a whole world, so that asks again. */
     private static void submit(RegionGui gui, Player viewer, FlagInfo flag, SetFlagInput input, Runnable afterwards) {
-        FlagValue typed = input.value() == null ? null : new FlagValue(input.value(), input.group());
+        FlagValue typed = input.after();
+        if (Objects.equals(typed, input.before())) {
+            afterwards.run();
+            return;
+        }
         // A long text is not lost over a slip in it.
-        Consumer<Component> again = problem -> open(gui, viewer, input.region(), flag, typed, problem, afterwards);
+        Consumer<Component> again = problem -> open(gui, viewer, input.shown(), flag, typed, problem, afterwards);
         if (!input.region().global()) {
             gui.run(viewer, RegionActionIds.SET_FLAG, input, afterwards, again);
             return;

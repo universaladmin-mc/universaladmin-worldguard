@@ -15,6 +15,7 @@ import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.worldguard.WorldGuardPermissions;
+import dev.universaladmin.worldguard.action.DeleteInput;
 import dev.universaladmin.worldguard.action.RegionActionIds;
 import dev.universaladmin.worldguard.action.SetPriorityInput;
 import dev.universaladmin.worldguard.region.FlagInfo;
@@ -103,7 +104,8 @@ public final class RegionPage extends AbstractGuiPage {
         List<Component> lore = gui.texts().lines("worldguard.gui.region.priority-lore");
         facts.add(viewer.hasPermission(WorldGuardPermissions.PRIORITY.value())
                 ? new GuiButton(GuiItem.of(Material.LADDER, priority, RegionGui.join(lore, text("worldguard.gui.click-to-change"))),
-                        WorldGuardPermissions.PRIORITY, click -> askPriority(click, region))
+                        WorldGuardPermissions.PRIORITY,
+                        click -> gui.lookAgain(click.viewer(), region, now -> askPriority(click.viewer(), now), () -> this.open(click.viewer())))
                 : GuiButton.display(GuiItem.of(Material.LADDER, priority, lore)));
         if (region.parent() == null) {
             facts.add(GuiButton.display(GuiItem.of(Material.CHAIN_COMMAND_BLOCK, text("worldguard.gui.region.no-parent"),
@@ -116,8 +118,7 @@ public final class RegionPage extends AbstractGuiPage {
         return facts;
     }
 
-    private void askPriority(GuiClickContext click, Region region) {
-        Player viewer = click.viewer();
+    private void askPriority(Player viewer, Region region) {
         String before = Integer.toString(region.priority());
         GuiTextInput.request(viewer, text("worldguard.gui.region.priority-ask", key.id()), text("worldguard.gui.region.priority-label"), before,
                 text("gui.confirm"), text("gui.cancel"),
@@ -128,7 +129,11 @@ public final class RegionPage extends AbstractGuiPage {
                         this.open(viewer);
                         return;
                     }
-                    gui.run(viewer, RegionActionIds.SET_PRIORITY, new SetPriorityInput(key, priority.getAsInt()), () -> this.open(viewer));
+                    if (priority.getAsInt() == region.priority()) {
+                        this.open(viewer);
+                        return;
+                    }
+                    gui.run(viewer, RegionActionIds.SET_PRIORITY, new SetPriorityInput(region, priority.getAsInt()), () -> this.open(viewer));
                 },
                 () -> this.open(viewer));
     }
@@ -197,31 +202,32 @@ public final class RegionPage extends AbstractGuiPage {
             return gui.refused(WorldGuardPermissions.DELETE, Material.TNT, name, "worldguard.error.global-delete");
         }
         return new GuiButton(GuiItem.of(Material.TNT, name, gui.texts().lines("worldguard.gui.region.delete-lore")),
-                WorldGuardPermissions.DELETE, click -> askDelete(click.viewer(), region));
+                WorldGuardPermissions.DELETE,
+                click -> gui.lookAgain(click.viewer(), region, now -> askDelete(click.viewer(), now), () -> this.open(click.viewer())));
     }
 
-    /** With the number of regions that inherit from it - counting them goes through all regions of the world. */
+    /** With the number of regions that inherit from it - finding them goes through all regions of the world. */
     private void askDelete(Player viewer, Region region) {
-        Consumer<Integer> ask = GuiActions.ifStillThere(viewer, children -> confirmDelete(viewer, region, children));
+        Consumer<List<String>> ask = GuiActions.ifStillThere(viewer, children -> confirmDelete(viewer, region, children));
         gui.scheduler().supplyAsync(() -> gui.regions().children(key)).whenComplete((children, error) -> gui.scheduler().runOnMainThread(() -> {
             if (error == null) {
                 ask.accept(children);
             } else {
-                gui.platform().logger().log(Level.WARNING, "Could not count the regions below " + key, error);
+                gui.platform().logger().log(Level.WARNING, "Could not find the regions below " + key, error);
                 viewer.sendMessage(text("gui.error"));
             }
         }));
     }
 
-    private void confirmDelete(Player viewer, Region region, int children) {
+    private void confirmDelete(Player viewer, Region region, List<String> children) {
         List<Component> what = new ArrayList<>(gui.texts().lines("worldguard.gui.delete.what",
                 region.owners().size(), region.members().size(), region.flags().size()));
-        what.addAll(gui.texts().lines(children == 0 ? "worldguard.gui.delete.no-children"
-                : children == 1 ? "worldguard.gui.delete.child" : "worldguard.gui.delete.children", children));
+        what.addAll(gui.texts().lines(children.isEmpty() ? "worldguard.gui.delete.no-children"
+                : children.size() == 1 ? "worldguard.gui.delete.child" : "worldguard.gui.delete.children", children.size()));
         what.addAll(gui.texts().lines("worldguard.gui.delete.no-way-back"));
         ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.delete.title", key.id()), what,
                 ConfirmationDialog.DangerLevel.DANGEROUS,
-                click -> gui.run(viewer, RegionActionIds.DELETE, key, () -> afterDeleting(click)),
+                click -> gui.run(viewer, RegionActionIds.DELETE, new DeleteInput(region, children), () -> afterDeleting(click)),
                 GuiClickContext::back);
     }
 

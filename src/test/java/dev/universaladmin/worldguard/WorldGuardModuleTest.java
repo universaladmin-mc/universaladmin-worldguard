@@ -12,11 +12,13 @@ import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.permission.PermissionDefault;
+import dev.universaladmin.worldguard.action.DeleteInput;
 import dev.universaladmin.worldguard.action.PersonInput;
 import dev.universaladmin.worldguard.action.RegionActionIds;
 import dev.universaladmin.worldguard.action.SetFlagInput;
 import dev.universaladmin.worldguard.action.SetPriorityInput;
 import dev.universaladmin.worldguard.region.Person;
+import dev.universaladmin.worldguard.region.Region;
 import dev.universaladmin.worldguard.region.RegionIndex;
 import dev.universaladmin.worldguard.region.RegionKey;
 import dev.universaladmin.worldguard.region.Role;
@@ -53,6 +55,10 @@ class WorldGuardModuleTest {
         return new Entry(definition.auditDetails().apply(input, result), sentence("en_US", id, args), sentence("de_DE", id, args));
     }
 
+    private Region spawn() {
+        return regions.find(spawn).orElseThrow();
+    }
+
     private static String sentence(String locale, ActionId id, List<Object> args) {
         TestMessages messages = new TestMessages(locale);
         return messages.get(MessageKey.of("audit.entry." + id.toString().replace(':', '.') + ".text"),
@@ -75,15 +81,15 @@ class WorldGuardModuleTest {
 
     @Test
     void aFlagInTheAuditLog() {
-        audited(RegionActionIds.SET_FLAG, new SetFlagInput(spawn, "pvp", "allow", null));
-        Entry entry = audited(RegionActionIds.SET_FLAG, new SetFlagInput(spawn, "pvp", "deny", "non_members"));
+        audited(RegionActionIds.SET_FLAG, new SetFlagInput(spawn(), "pvp", "allow", null));
+        Entry entry = audited(RegionActionIds.SET_FLAG, new SetFlagInput(spawn(), "pvp", "deny", "non_members"));
 
         assertEquals("allow", entry.details().oldValue());
         assertEquals("deny (non_members)", entry.details().newValue());
         assertEquals("world", entry.details().world());
         assertEquals("Alex changed the flag pvp of region spawn in world: deny (non_members)", entry.english());
 
-        entry = audited(RegionActionIds.SET_FLAG, new SetFlagInput(spawn, "pvp", null, null));
+        entry = audited(RegionActionIds.SET_FLAG, new SetFlagInput(spawn(), "pvp", null, null));
         assertEquals("deny (non_members)", entry.details().oldValue());
         assertEquals(null, entry.details().newValue());
         assertEquals("Alex changed the flag pvp of region spawn in world: not set", entry.english());
@@ -92,7 +98,7 @@ class WorldGuardModuleTest {
 
     @Test
     void aPriorityInTheAuditLog() {
-        Entry entry = audited(RegionActionIds.SET_PRIORITY, new SetPriorityInput(spawn, 1500));
+        Entry entry = audited(RegionActionIds.SET_PRIORITY, new SetPriorityInput(spawn(), 1500));
 
         assertEquals("3", entry.details().oldValue());
         assertEquals("1500", entry.details().newValue());
@@ -101,7 +107,7 @@ class WorldGuardModuleTest {
 
     @Test
     void peopleInTheAuditLog() {
-        PersonInput steve = new PersonInput(spawn, Role.MEMBER, new Person.Known(STEVE), "Steve");
+        PersonInput steve = new PersonInput(spawn(), Role.MEMBER, new Person.Known(STEVE), "Steve");
 
         Entry added = audited(RegionActionIds.ADD_PERSON, steve);
         assertEquals("Steve (member)", added.details().newValue());
@@ -115,9 +121,11 @@ class WorldGuardModuleTest {
 
     @Test
     void aDeletedRegionInTheAuditLog() {
-        Entry entry = audited(RegionActionIds.DELETE, spawn);
+        regions.region("world", "shop", 0, "spawn");
+        Entry entry = audited(RegionActionIds.DELETE, new DeleteInput(spawn(), List.of("shop")));
 
-        assertEquals(new HashMap<>(Map.of("shape", "cuboid", "from", "0, 60, 0", "to", "15, 80, 15", "priority", 3)), entry.details().metadata());
+        assertEquals(new HashMap<>(Map.of("shape", "cuboid", "from", "0, 60, 0", "to", "15, 80, 15", "priority", 3, "children", "shop")),
+                entry.details().metadata());
         assertEquals("Alex deleted region spawn in world", entry.english());
         assertTrue(entry.german().contains("gelöscht"));
     }

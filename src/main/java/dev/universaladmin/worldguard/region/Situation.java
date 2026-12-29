@@ -5,17 +5,22 @@ import java.util.List;
 /**
  * Somebody at a place: which regions are there and what WorldGuard lets them do.
  *
- * @param bypass  whether they have WorldGuard's bypass permission; {@code null} if nobody can say, because they are offline
- * @param regions highest priority first, with the regions these inherit from, without {@code __global__}
+ * @param here          whether they are at the place now; otherwise it is where they left
+ * @param bypass        whether they have WorldGuard's bypass permission; {@code null} if nobody can say, because they are offline
+ * @param groupsUnknown whether a group belongs to a region that counts here and nobody can say if they are in it, because
+ *                      they are offline
+ * @param regions       highest priority first, with the regions these inherit from, without {@code __global__}
  */
-public record Situation(Place place, RegionWorld.State world, Boolean bypass, List<Here> regions, List<Answer> answers) {
+public record Situation(Place place, boolean here, RegionWorld.State world, Boolean bypass, boolean groupsUnknown,
+                        List<Here> regions, List<Answer> answers) {
 
     /**
      * A region at that place.
      *
-     * @param covers whether the place is in the region itself; otherwise it is here as the parent of one
+     * @param covers        whether the place is in the region itself; otherwise it is here as the parent of one
+     * @param groupsUnknown whether they could be more than {@code role} by a group, see {@link Situation#groupsUnknown}
      */
-    public record Here(String id, int priority, Role role, boolean covers) {
+    public record Here(String id, int priority, Role role, boolean covers, boolean groupsUnknown) {
     }
 
     public Answer answer(Question question) {

@@ -62,20 +62,21 @@ public final class RegionTexts {
         if (situation.overruled(question)) {
             lines.addAll(lines("worldguard.reason.without-bypass"));
         }
-        lines.addAll(lines(reasonKey(answer), reasonArgs(answer)));
+        lines.addAll(lines(reasonKey(situation, answer), reasonArgs(answer)));
         return lines;
     }
 
     /** The reason as one text, for the chat. */
     public Object reasonPart(Situation situation, Question question) {
         Answer answer = situation.answer(question);
-        String reason = messages.get(MessageKey.of(reasonKey(answer)), reasonArgs(answer)).replace("\n", " ");
+        String reason = messages.get(MessageKey.of(reasonKey(situation, answer)), reasonArgs(answer)).replace("\n", " ");
         return MessageService.markup(situation.overruled(question)
                 ? messages.get(MessageKey.of("worldguard.reason.without-bypass")) + " " + reason : reason);
     }
 
-    private static String reasonKey(Answer answer) {
-        String key = "worldguard.reason." + answer.basis().key();
+    private static String reasonKey(Situation situation, Answer answer) {
+        String key = "worldguard.reason." + answer.basis().key()
+                + (answer.basis() == Answer.Basis.STRANGER && situation.groupsUnknown() ? "-by-name" : "");
         return RegionKey.GLOBAL.equals(answer.region()) ? key + "-global" : key;
     }
 
@@ -91,9 +92,15 @@ public final class RegionTexts {
         return part("worldguard.role." + role.key());
     }
 
+    /** What somebody is in a region - as far as anybody knows. */
+    public Object role(Situation.Here region) {
+        return region.role() == Role.NONE && region.groupsUnknown() ? part("worldguard.role.none-by-name") : role(region.role());
+    }
+
     /** e.g. {@code deny}, green or red where the value says so itself. */
     public Component value(FlagValue value) {
         return switch (value.text()) {
+            case "" -> text("worldguard.flag.empty");
             case "allow", "true" -> text("worldguard.flag.good", value.text());
             case "deny", "false" -> text("worldguard.flag.bad", value.text());
             default -> text("worldguard.flag.value", shortened(value.text()));

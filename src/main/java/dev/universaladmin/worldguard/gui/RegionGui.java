@@ -16,10 +16,12 @@ import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.worldguard.PlayerLookup;
 import dev.universaladmin.worldguard.RegionTexts;
 import dev.universaladmin.worldguard.Situations;
+import dev.universaladmin.worldguard.region.Region;
 import dev.universaladmin.worldguard.region.RegionIndex;
 import dev.universaladmin.worldguard.region.Regions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
@@ -40,6 +42,21 @@ public record RegionGui(UniversalAdmin platform, Regions regions, RegionIndex in
 
     TaskScheduler scheduler() {
         return platform.scheduler();
+    }
+
+    /**
+     * What every click that changes something starts with: the page may have been drawn long ago. Goes on with the
+     * region as it is now - or says that it is gone, or another one with its name, and does {@code instead}.
+     */
+    void lookAgain(Player viewer, Region shown, Consumer<Region> then, Runnable instead) {
+        Optional<Region> now = regions.find(shown.key());
+        if (now.isPresent() && now.get().samePlace(shown)) {
+            then.accept(now.get());
+            return;
+        }
+        viewer.sendMessage(now.isEmpty() ? texts.text("worldguard.error.no-region", shown.key().id(), shown.key().world())
+                : texts.text("worldguard.error.changed", shown.key().id()));
+        instead.run();
     }
 
     /** Runs an action, says in the chat what it did or why it did not, and then usually draws the page again. */

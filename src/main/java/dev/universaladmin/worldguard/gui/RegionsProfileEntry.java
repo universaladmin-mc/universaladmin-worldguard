@@ -47,7 +47,7 @@ public final class RegionsProfileEntry implements PlayerMenuEntry {
 
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
-        Optional<Situation> now = gui.situations().now(target.id());
+        Optional<Situation> now = gui.situations().now(target.id(), viewer);
         if (now.isEmpty()) {
             return GuiItem.of(Material.OAK_FENCE, gui.texts().text("worldguard.gui.profile.offline"), gui.texts().lines("worldguard.gui.profile.offline-lore"));
         }
