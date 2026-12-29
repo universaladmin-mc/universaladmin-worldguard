@@ -40,7 +40,7 @@ final class WorldGuardModule implements Module {
 
     static final ModuleId ID = ModuleId.of("worldguard", "regions");
 
-    private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Regions")
+    private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "WorldGuard")
             .description("WorldGuard regions: who may do what where and why, flags, members and priorities.")
             .icon(new GuiIcon("oak_fence", "Regions"))
             .menu(WorldListPage.ID, WorldGuardPermissions.VIEW)

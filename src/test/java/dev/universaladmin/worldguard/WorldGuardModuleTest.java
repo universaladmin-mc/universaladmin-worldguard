@@ -66,6 +66,14 @@ class WorldGuardModuleTest {
                         ? messages.get(MessageKey.of(arg.toString().substring(5))).replaceAll("<[^>]+>", "") : arg).toArray());
     }
 
+    /** {@code /admin modules} lists every extension by its plugin; the menu says what is in it. */
+    @Test
+    void theModuleIsNamedAfterThePluginAndTheMenuEntryAfterItsContent() {
+        assertEquals("WorldGuard", new WorldGuardModule(regions, null).descriptor().displayName());
+        assertEquals("Regions", TestMessages.bundled("en_US").get("menu.worldguard.regions.name"));
+        assertEquals("Regionen", TestMessages.bundled("de_DE").get("menu.worldguard.regions.name"));
+    }
+
     @Test
     void everyActionHasItsOwnPermissionAndOperatorsOnlyHaveIt() {
         assertEquals(RegionActionIds.ALL.stream().collect(Collectors.toSet()), actions.keySet());
