@@ -130,7 +130,7 @@ final class RegionCommand extends BaseAdminCommand {
     }
 
     private void answer(CommandInvocation invocation, PlayerRef player) {
-        gui.situations().of(player.id(), invocation.sender()).whenComplete((situation, error) -> invocation.environment().scheduler().runOnMainThread(() -> {
+        gui.situations().of(player, invocation.sender()).whenComplete((situation, error) -> invocation.environment().scheduler().runOnMainThread(() -> {
             if (error != null) {
                 invocation.environment().logger().log(Level.WARNING, "Could not look up the regions around " + player.name(), error);
                 invocation.reply("command.error.internal");

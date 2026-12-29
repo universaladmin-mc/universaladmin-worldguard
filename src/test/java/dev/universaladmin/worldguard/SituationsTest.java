@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.status.Nicks;
 import dev.universaladmin.worldguard.region.Place;
 import dev.universaladmin.worldguard.region.Situation;
 import java.lang.reflect.Proxy;
@@ -16,7 +18,7 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
-/** Vanished staff must look like somebody who is not on the server, down to the last word. */
+/** Vanished staff, and whoever is called by the name behind their nick, must look like somebody who is not on the server, down to the last word. */
 class SituationsTest {
 
     private static final Place OFFICE = new Place("world", 500, 64, 500);
@@ -25,14 +27,18 @@ class SituationsTest {
     private final TestScheduler scheduler = new TestScheduler();
     private final FakeRegions regions = new FakeRegions(scheduler);
     private final Map<UUID, Place> left = new HashMap<>();
-    private final Player boss = player(false);
-    private final Player helper = player(false);
-    private final Player admin = player(true);
+    private final Player boss = player(false, false);
+    private final Player helper = player(false, false);
+    private final Player admin = player(true, true);
+    private final PlayerRef asBoss = new PlayerRef(boss.getUniqueId(), "Boss");
+    private final PlayerRef asFalke = new PlayerRef(boss.getUniqueId(), "Falke");
+    private Nicks.Nick nick;
     private final Situations situations = new Situations(regions, scheduler, new Situations.Whereabouts() {
 
         @Override
-        public Optional<Place> now(UUID player, CommandSender viewer) {
-            return Optional.of(boss).filter(online -> online.getUniqueId().equals(player) && ServerWhereabouts.mayKnow(viewer, online)).map(online -> OFFICE);
+        public Optional<Place> now(PlayerRef player, CommandSender viewer) {
+            return Optional.of(boss).filter(online -> online.getUniqueId().equals(player.id())
+                    && ServerWhereabouts.mayKnow(viewer, online, player, Optional.ofNullable(nick))).map(online -> OFFICE);
         }
 
         @Override
@@ -41,19 +47,23 @@ class SituationsTest {
         }
     });
 
-    /** @param seesAll whether they see vanished players */
-    private static Player player(boolean seesAll) {
+    /**
+     * @param seesAll whether they see vanished players
+     * @param seesNames whether they may look behind nicks
+     */
+    private static Player player(boolean seesAll, boolean seesNames) {
         UUID id = UUID.randomUUID();
         return (Player) Proxy.newProxyInstance(SituationsTest.class.getClassLoader(), new Class<?>[] {Player.class}, (proxy, method, args) -> switch (method.getName()) {
             case "getUniqueId" -> id;
             case "canSee" -> seesAll;
+            case "hasPermission" -> seesNames && args[0].equals("universaladmin.nick.see");
             case "equals" -> proxy == args[0];
             case "hashCode" -> id.hashCode();
             default -> throw new UnsupportedOperationException(method.getName());
         });
     }
 
-    private Optional<Situation> of(UUID player, CommandSender viewer) {
+    private Optional<Situation> of(PlayerRef player, CommandSender viewer) {
         return situations.of(player, viewer).join();
     }
 
@@ -63,27 +73,42 @@ class SituationsTest {
         CommandSender console = (CommandSender) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ConsoleCommandSender.class}, (proxy, method, args) -> null);
 
         for (CommandSender viewer : new CommandSender[] {admin, console, boss}) {
-            Situation situation = of(boss.getUniqueId(), viewer).orElseThrow();
+            Situation situation = of(asBoss, viewer).orElseThrow();
             assertEquals(OFFICE, situation.place());
             assertTrue(situation.here());
-            assertEquals(Optional.of(situation), situations.now(boss.getUniqueId(), viewer));
+            assertEquals(Optional.of(situation), situations.now(asBoss, viewer));
         }
     }
 
     @Test
     void everybodyElseGetsWhatTheyGetForSomebodyWhoIsNotHere() {
-        UUID offline = UUID.randomUUID();
+        PlayerRef offline = new PlayerRef(UUID.randomUUID(), "Offline");
         left.put(boss.getUniqueId(), WHERE_THEY_LEFT);
-        left.put(offline, WHERE_THEY_LEFT);
+        left.put(offline.id(), WHERE_THEY_LEFT);
 
-        Situation hidden = of(boss.getUniqueId(), helper).orElseThrow();
+        Situation hidden = of(asBoss, helper).orElseThrow();
         assertFalse(hidden.here());
         assertEquals(of(offline, helper).orElseThrow(), hidden);
-        assertEquals(Optional.empty(), situations.now(boss.getUniqueId(), helper));
+        assertEquals(Optional.empty(), situations.now(asBoss, helper));
     }
 
     @Test
     void aPlaceNobodyKnowsIsNotReplacedByTheOneWhereTheyAre() {
-        assertEquals(Optional.empty(), of(boss.getUniqueId(), helper));
+        assertEquals(Optional.empty(), of(asBoss, helper));
+    }
+
+    @Test
+    void nobodyIsHereByTheNameBehindTheirNickForThoseWhoOnlySeeTheNick() {
+        Player seesPlayersOnly = player(true, false);
+        nick = new Nicks.Nick(boss.getUniqueId(), "Falke", "Boss", null, null);
+        left.put(boss.getUniqueId(), WHERE_THEY_LEFT);
+
+        assertEquals(WHERE_THEY_LEFT, of(asBoss, seesPlayersOnly).orElseThrow().place());
+        assertFalse(of(asBoss, seesPlayersOnly).orElseThrow().here());
+        assertEquals(Optional.empty(), situations.now(asBoss, seesPlayersOnly));
+
+        assertEquals(OFFICE, of(asFalke, seesPlayersOnly).orElseThrow().place());
+        assertEquals(OFFICE, of(asBoss, admin).orElseThrow().place());
+        assertEquals(OFFICE, of(asBoss, boss).orElseThrow().place());
     }
 }

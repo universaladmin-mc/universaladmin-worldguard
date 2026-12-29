@@ -2,6 +2,19 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.0.1] - 2026-12-30
+
+### Fixed
+
+- Staff who may not look behind nicks could find out who wears one: a player
+  looked up by their own name was "now at x, y, z" on the profile, on the
+  regions page and in `/admin region here`. They get the same answer now as for
+  somebody who is not on the server. Before UniversalAdmin 2.5 looking up the
+  own name leads to the nick anyway.
+- Whoever has one of the region pages open and loses `universaladmin.worldguard.view`
+  can no longer go on using it: the menu closes with the next click or update
+  (UniversalAdmin 2.5 or newer).
+
 ## [1.0.0] - 2026-12-29
 
 First release. Needs UniversalAdmin 2.3 or newer and WorldGuard 7.0.14 or

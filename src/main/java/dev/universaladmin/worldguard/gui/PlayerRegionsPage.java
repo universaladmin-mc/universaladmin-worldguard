@@ -10,6 +10,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.worldguard.WorldGuardPermissions;
 import dev.universaladmin.worldguard.region.Question;
 import dev.universaladmin.worldguard.region.RegionKey;
 import dev.universaladmin.worldguard.region.RegionWorld;
@@ -45,13 +46,18 @@ public final class PlayerRegionsPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return viewer.hasPermission(WorldGuardPermissions.VIEW.value());
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("worldguard.gui.player.title", player.name());
     }
 
     @Override
     protected void renderContent(GuiRenderContext context) {
-        CompletableFuture<Optional<Situation>> asking = gui.situations().of(player.id(), context.viewer());
+        CompletableFuture<Optional<Situation>> asking = gui.situations().of(player, context.viewer());
         if (asking.isDone() && !asking.isCompletedExceptionally()) {
             draw(context, asking.join());
             return;

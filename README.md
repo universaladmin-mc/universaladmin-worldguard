@@ -61,7 +61,9 @@ in and whether they may build. A click opens the details:
 `Place blocks: no` - `Region shop: flag block-place is deny`
 
 For players who are offline it is the place where they left. Vanished staff are
-offline here, too, for everybody who cannot see them.
+offline here, too, for everybody who cannot see them, and so is somebody with a
+nick who is looked up by their own name, for everybody who may not look behind
+nicks.
 
 ## Commands
 

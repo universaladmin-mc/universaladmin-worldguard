@@ -1,5 +1,8 @@
 package dev.universaladmin.worldguard;
 
+import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.core.UniversalAdminProvider;
+import dev.universaladmin.status.Nicks;
 import dev.universaladmin.worldguard.region.Place;
 import java.util.Map;
 import java.util.Optional;
@@ -26,13 +29,28 @@ final class ServerWhereabouts implements Situations.Whereabouts, Listener {
     private final Map<UUID, Place> left = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<Place> now(UUID player, CommandSender viewer) {
-        return Optional.ofNullable(Bukkit.getPlayer(player)).filter(online -> mayKnow(viewer, online)).map(Player::getLocation).map(ServerWhereabouts::place);
+    public Optional<Place> now(PlayerRef player, CommandSender viewer) {
+        return Optional.ofNullable(Bukkit.getPlayer(player.id())).filter(online -> mayKnow(viewer, online, player, nick(player.id())))
+                .map(Player::getLocation).map(ServerWhereabouts::place);
     }
 
-    /** Vanished staff are only here for those who can see them; the console sees everybody. */
-    static boolean mayKnow(CommandSender viewer, Player player) {
-        return !(viewer instanceof Player self) || self.equals(player) || self.canSee(player);
+    /**
+     * Vanished staff are only here for those who can see them. Somebody with a nick is not here under their own name for
+     * those who only see the nick: they would know who it is. The console sees everybody.
+     *
+     * @param asked how {@code viewer} calls {@code player}
+     */
+    static boolean mayKnow(CommandSender viewer, Player player, PlayerRef asked, Optional<Nicks.Nick> nick) {
+        if (!(viewer instanceof Player self) || self.equals(player)) {
+            return true;
+        }
+        boolean behindNick = nick.filter(worn -> worn.realName().equalsIgnoreCase(asked.name())
+                && !worn.name().equalsIgnoreCase(asked.name())).isPresent();
+        return self.canSee(player) && (!behindNick || self.hasPermission(Nicks.SEE_REAL_NAME.value()));
+    }
+
+    private static Optional<Nicks.Nick> nick(UUID player) {
+        return UniversalAdminProvider.find().flatMap(platform -> platform.services().get(Nicks.class)).flatMap(nicks -> nicks.nick(player));
     }
 
     @Override

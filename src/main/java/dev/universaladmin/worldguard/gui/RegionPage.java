@@ -55,6 +55,11 @@ public final class RegionPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return viewer.hasPermission(WorldGuardPermissions.VIEW.value());
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return key.global() ? text("worldguard.gui.region.title-global", key.world()) : text("worldguard.gui.region.title", key.id());
     }

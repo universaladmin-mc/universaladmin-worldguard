@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.worldguard.WorldGuardPermissions;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +46,11 @@ abstract class PagedPage<T> extends AbstractGuiPage {
 
     /** The buttons left and right of the paging. */
     void controls(GuiRenderContext context) {
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return viewer.hasPermission(WorldGuardPermissions.VIEW.value());
     }
 
     @Override
