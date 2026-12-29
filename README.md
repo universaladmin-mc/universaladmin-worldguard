@@ -1,29 +1,31 @@
+<img src="assets/icon.png" alt="UniversalAdmin WorldGuard" width="96" align="right">
+
 # UniversalAdmin WorldGuard
 
 [![Build](https://github.com/universaladmin-mc/universaladmin-worldguard/actions/workflows/build.yml/badge.svg)](https://github.com/universaladmin-mc/universaladmin-worldguard/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/universaladmin-mc/universaladmin-worldguard?label=release)](https://github.com/universaladmin-mc/universaladmin-worldguard/releases/latest)
 
-[WorldGuard](https://enginehub.org/worldguard) for UniversalAdmin: the regions
-in the admin menu, and an answer to "why can't I build here?".
+The regions of [WorldGuard](https://enginehub.org/worldguard) in
+UniversalAdmin's menu, and an answer to "why can't I build here?".
+
+An official extension for
+[UniversalAdmin](https://github.com/universaladmin-mc/UniversalAdmin), the free
+all-in-one admin plugin for Paper.
+
+## What it does
 
 - **On the profile:** the regions where a player is standing, by priority,
-  what they are in each - owner, member or neither - and whether they may
-  break and place blocks, open chests, use doors and fight there. Every answer
-  names the region and the flag behind it.
-- **All regions** of all worlds with search, also with many thousands of them:
-  size, corners, priority, parent, owners, members and flags, and a teleport to
-  a safe place inside.
-- **Change** flags, priority, owners and members with forms instead of
-  commands, each kind with a permission of its own. The audit log has the value
-  before and after.
+  whether they are owner, member or neither, and whether they may break and
+  place blocks, open chests, use doors and fight there. Every answer names the
+  region and the flag behind it.
+- **All regions:** of every world, with search, also with many thousands of
+  them. Size, corners, priority, parent, owners, members and flags, and a
+  teleport to a safe place inside.
+- **Changes with forms:** flags, priority, owners and members, each with a
+  permission of its own. The audit log has the value before and after.
 
-An official extension for [UniversalAdmin](https://github.com/universaladmin-mc/UniversalAdmin),
-the free all-in-one admin plugin for Paper.
-
-- **Download:** the [releases](https://github.com/universaladmin-mc/universaladmin-worldguard/releases) -
-  put the jar next to UniversalAdmin and WorldGuard in `plugins/` and restart.
-  UniversalAdmin's update check covers this extension too.
-- **Bugs and ideas:** [UniversalAdmin's issues](https://github.com/universaladmin-mc/UniversalAdmin/issues)
+## Requirements
 
 | | Supported versions |
 |---|---|
@@ -31,6 +33,20 @@ the free all-in-one admin plugin for Paper.
 | Java | the one your Paper version needs (21 or newer) |
 | UniversalAdmin | 2.3 or newer |
 | WorldGuard | 7.0.14 or newer, in the version for your Paper, with the WorldEdit it needs |
+
+Tried on Paper 1.21.11 with WorldGuard 7.0.17 and on 26.4.1 with 7.0.22. Purpur
+is built on Paper and can run it, too, but is not tested. Spigot, CraftBukkit
+and Folia are not supported.
+
+## Installation
+
+1. Put `universaladmin-worldguard-<version>.jar` from the
+   [releases](https://github.com/universaladmin-mc/universaladmin-worldguard/releases)
+   next to UniversalAdmin, WorldGuard and WorldEdit into `plugins/`.
+2. Restart the server. `/admin modules` lists the extension.
+
+There is nothing to set up. UniversalAdmin looks for new versions of the
+extension along with its own.
 
 ## Menu
 
@@ -42,13 +58,12 @@ region's page shows what it is, who belongs to it and which flags are set;
 **Region** on a player's profile (`/admin` → Players) shows the region they are
 in and whether they may build. A click opens the details:
 
-> Place blocks: no<br>
-> Region shop: flag block-place is deny
+`Place blocks: no` - `Region shop: flag block-place is deny`
 
 For players who are offline it is the place where they left. Vanished staff are
 offline here, too, for everybody who cannot see them.
 
-## Command
+## Commands
 
 | Command | What it does |
 |---|---|
@@ -76,8 +91,6 @@ WorldGuard's own permissions: whoever has `universaladmin.worldguard.flags` may
 set every flag of every region, whatever `worldguard.region.flag.*` says. Give
 it only to people you trust like an operator - plugins can add flags that run
 commands from the console.
-
-There are no settings.
 
 ## Good to know
 
@@ -112,10 +125,17 @@ There are no settings.
   WorldGuard takes the world from whoever sets them.
 - **Without WorldGuard** or WorldEdit the extension disables itself, also when
   one of them is switched off while the server runs.
+- **Left out on purpose:** creating regions, moving them and changing what they
+  inherit from. That needs a selection and a look at the place, and WorldEdit's
+  wand with `/rg define` and `/rg redefine` is the better tool.
 
-What it leaves out on purpose: creating regions, moving them and changing what
-they inherit from. That needs a selection and a look at the place, and
-WorldEdit's wand with `/rg define` and `/rg redefine` is the better tool.
+## Support
+
+- Documentation:
+  [UniversalAdmin WorldGuard](https://universaladmin-mc.github.io/UniversalAdmin/extensions/worldguard/)
+- Bugs and ideas:
+  [issues of UniversalAdmin](https://github.com/universaladmin-mc/UniversalAdmin/issues),
+  the one place for all extensions
 
 ## Building
 
