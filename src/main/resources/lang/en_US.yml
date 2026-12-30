@@ -322,7 +322,7 @@ worldguard:
       click-to-remove: "<yellow>Click to remove"
       behind-nick: "<white>Someone who wears a nick"
       behind-nicks: "<white>{0} players who wear a nick"
-      behind-nick-lore: "<gray>Who it is can only be seen, and removed,\n<gray>by staff who may look behind nicks."
+      behind-nick-lore: "<gray>Only staff who may look behind nicks\n<gray>see who it is and can remove them."
       shown: "<gray>Shown now"
       add-player: "<green>Add a player"
       add-player-lore: "<gray>Anybody who was on the server before."
