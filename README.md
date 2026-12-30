@@ -90,6 +90,13 @@ all others. `/rg` stays WorldGuard's.
 | `universaladmin.worldguard.priority` | operators | Changing the priority |
 | `universaladmin.worldguard.delete` | operators | Deleting regions |
 
+With UniversalAdmin 2.6 or newer the
+[staff ranks](https://universaladmin-mc.github.io/UniversalAdmin/user/team/#in-the-extensions)
+bring them along: helpers look, moderators also teleport, admins also change
+members and priority and delete regions, owners also set flags. On an updated
+server that starts once `ranks.rights-version` is `"2.6"`. Before that, give
+them out with your permission plugin.
+
 Looking needs only the first, and every change needs it too. They are not
 WorldGuard's own permissions: whoever has `universaladmin.worldguard.flags` may
 set every flag of every region, whatever `worldguard.region.flag.*` says. Give
