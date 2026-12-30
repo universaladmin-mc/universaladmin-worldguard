@@ -38,8 +38,8 @@ final class FlagListPage extends PagedPage<FlagInfo> {
     }
 
     @Override
-    protected Component title(Player viewer) {
-        return text("worldguard.gui.flags.title", key.id());
+    Component heading(int width) {
+        return gui.texts().title(width, "worldguard.gui.flags.title", key.id());
     }
 
     @Override

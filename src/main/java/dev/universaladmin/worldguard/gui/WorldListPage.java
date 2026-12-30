@@ -25,7 +25,7 @@ public final class WorldListPage extends PagedPage<RegionWorld> {
     }
 
     @Override
-    protected Component title(Player viewer) {
+    Component heading(int width) {
         return text("worldguard.gui.worlds.title");
     }
 

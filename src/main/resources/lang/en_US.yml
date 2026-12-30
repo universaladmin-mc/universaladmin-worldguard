@@ -271,7 +271,7 @@ worldguard:
       nowhere-lore: "<gray>They were never on this server, or the\n<gray>world where they left is not loaded."
     region:
       title: "<dark_green>Region {0}"
-      title-global: "<dark_green>The whole world: {0}"
+      title-global: "<dark_green>Whole world: {0}"
       row:
         region: "<aqua>Region"
         people: "<green>Who belongs to it"
@@ -310,6 +310,7 @@ worldguard:
       delete-lore: "<gray>Asks first."
     delete:
       title: "<red>Delete region {0}?"
+      which: "<gray>Region: <white>{0}\n<gray>World: <white>{1}"
       what: "<gray>This goes with it: owners <white>{0}</white>,\n<gray>members <white>{1}</white>, flags <white>{2}</white>."
       no-children: "<gray>No other region inherits from it."
       child: "<yellow>1 region inherits from it. It stays,\n<yellow>without what it had from this one."
@@ -331,9 +332,10 @@ worldguard:
       add-group-lore: "<gray>A group of your permissions plugin:\n<gray>everybody in it belongs to the region."
       add-group-label: "Name of the group"
       none-owner: "<white>Nobody owns this region."
-      none-owner-lore: "<gray>Owners may build here and add others.\n<gray>Add one below on the right."
+      none-owner-lore: "<gray>Owners may build here and add others."
       none-member: "<white>This region has no members."
-      none-member-lore: "<gray>Only its owners may build here.\n<gray>Add members below on the right."
+      none-member-lore: "<gray>Only its owners may build here."
+      none-add: "<gray>Add somebody below on the right."
       remove-title: "<yellow>Remove {0}?"
       remove-owner: "<gray>Then no owner of <white>{0}</white> any more:\n<gray>building there ends, unless they are\n<gray>a member as well."
       remove-member: "<gray>Then no member of <white>{0}</white> any more:\n<gray>building there ends, unless they are\n<gray>an owner as well."
@@ -365,8 +367,9 @@ worldguard:
       remove: "Take the flag off the region"
       use-members: "<yellow>To let somebody build, make them a member instead: this flag opens or closes the region for everybody it counts for."
       global: "<yellow>Counts in the whole world, wherever no region says otherwise."
-      global-title: "<yellow>{0} = {1} for the whole world?"
-      global-title-remove: "<yellow>Remove {0} for the whole world?"
+      global-title: "<yellow>Change the whole world?"
+      global-set: "<gray>Flag: <white>{0}\n<gray>New value: <white>{1}"
+      global-remove: "<gray>Flag: <white>{0}\n<gray>It is not set any more then."
       global-confirm: "<gray>It counts everywhere in <white>{0}</white>\n<gray>where no region says otherwise."
 menu:
   worldguard:

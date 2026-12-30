@@ -129,9 +129,10 @@ commands from the console.
 - **Two at once:** if somebody else has changed a region since you opened its
   page or a form, your change is refused and the menu shows how it is now.
 - **`__global__`:** a flag there counts for the whole world, so the menu asks
-  again. The first owner or member of it protects the whole world against
-  everybody else, and without the last one everybody may build again where no
-  region and no flag says otherwise; the menu warns about both.
+  again and shows the flag and its new value. The first owner or member of it
+  protects the whole world against everybody else, and without the last one
+  everybody may build again where no region and no flag says otherwise; the menu
+  warns about both.
 - **The flags `teleport` and `spawn`** need you to be in the region's world:
   WorldGuard takes the world from whoever sets them.
 - **Without WorldGuard** or WorldEdit the extension disables itself, also when

@@ -13,6 +13,7 @@ import dev.universaladmin.worldguard.region.Situation;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /** How regions and WorldGuard's answers read, the same in the menus and in the chat. */
 public final class RegionTexts {
@@ -33,6 +34,16 @@ public final class RegionTexts {
 
     public Component text(String key, Object... args) {
         return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+    }
+
+    /** A title of at most {@code width} pixels: the last argument, a name of any length, is cut if it has to be. */
+    public Component title(int width, String key, Object... args) {
+        Object[] shown = args.clone();
+        String name = String.valueOf(args[args.length - 1]);
+        shown[args.length - 1] = "";
+        int rest = FontWidth.of(PlainTextComponentSerializer.plainText().serialize(text(key, shown)));
+        shown[args.length - 1] = FontWidth.cut(name, width - rest);
+        return text(key, shown);
     }
 
     /** A text of several lines: menus do not break lines on their own. */

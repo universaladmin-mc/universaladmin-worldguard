@@ -14,6 +14,7 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.worldguard.FontWidth;
 import dev.universaladmin.worldguard.WorldGuardPermissions;
 import dev.universaladmin.worldguard.action.DeleteInput;
 import dev.universaladmin.worldguard.action.RegionActionIds;
@@ -62,7 +63,18 @@ public final class RegionPage extends AbstractGuiPage {
 
     @Override
     protected Component title(Player viewer) {
-        return key.global() ? text("worldguard.gui.region.title-global", key.world()) : text("worldguard.gui.region.title", key.id());
+        return heading(FontWidth.MENU_TITLE);
+    }
+
+    /** Has room for the whole name. */
+    @Override
+    protected GuiItem header(Player viewer) {
+        return GuiItem.of(framework.style().icon(id()), heading(Integer.MAX_VALUE));
+    }
+
+    Component heading(int width) {
+        return key.global() ? gui.texts().title(width, "worldguard.gui.region.title-global", key.world())
+                : gui.texts().title(width, "worldguard.gui.region.title", key.id());
     }
 
     @Override
@@ -126,7 +138,8 @@ public final class RegionPage extends AbstractGuiPage {
 
     private void askPriority(Player viewer, Region region) {
         String before = Integer.toString(region.priority());
-        GuiTextInput.request(viewer, text("worldguard.gui.region.priority-ask", key.id()), text("worldguard.gui.region.priority-label"), before,
+        GuiTextInput.request(viewer, gui.texts().title(FontWidth.FORM_TITLE, "worldguard.gui.region.priority-ask", key.id()),
+                text("worldguard.gui.region.priority-label"), before,
                 text("gui.confirm"), text("gui.cancel"),
                 typed -> {
                     OptionalInt priority = Arguments.integer(typed == null ? "" : typed.trim());
@@ -237,13 +250,13 @@ public final class RegionPage extends AbstractGuiPage {
     }
 
     private void confirmDelete(Player viewer, Region region, List<String> children) {
-        List<Component> what = new ArrayList<>(gui.texts().lines("worldguard.gui.delete.what",
-                region.owners().size(), region.members().size(), region.flags().size()));
+        List<Component> what = new ArrayList<>(gui.texts().lines("worldguard.gui.delete.which", key.id(), key.world()));
+        what.addAll(gui.texts().lines("worldguard.gui.delete.what", region.owners().size(), region.members().size(), region.flags().size()));
         what.addAll(gui.texts().lines(children.isEmpty() ? "worldguard.gui.delete.no-children"
                 : children.size() == 1 ? "worldguard.gui.delete.child" : "worldguard.gui.delete.children", children.size()));
         what.addAll(gui.texts().lines("worldguard.gui.delete.no-way-back"));
-        ConfirmationDialog.open(viewer, framework, messages, text("worldguard.gui.delete.title", key.id()), what,
-                ConfirmationDialog.DangerLevel.DANGEROUS,
+        ConfirmationDialog.open(viewer, framework, messages, gui.texts().title(FontWidth.MENU_TITLE, "worldguard.gui.delete.title", key.id()),
+                what, ConfirmationDialog.DangerLevel.DANGEROUS,
                 click -> gui.run(viewer, RegionActionIds.DELETE, new DeleteInput(region, children), () -> afterDeleting(click)),
                 GuiClickContext::back);
     }

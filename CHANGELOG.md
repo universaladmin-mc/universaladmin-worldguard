@@ -2,6 +2,20 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.0.2] - 2026-12-30
+
+### Fixed
+
+- The question before a flag of the whole world had the flag and its value in
+  the title of the window, and a longer text ran far out of it. The title is
+  short now; the flag and its new value are in the lines below.
+- Long names of regions and worlds no longer run out of the window either. What
+  does not fit is left out in the middle of the name, and the icon at the top of
+  the page has all of it. Before a region is deleted, its name and its world are
+  in the lines below as well.
+- Staff who may look at regions but not change owners and members were told to
+  "add members below on the right", where they have no such button.
+
 ## [1.0.1] - 2026-12-30
 
 ### Fixed

@@ -61,11 +61,12 @@ final class RegionListPage extends PagedPage<RegionKey> {
     }
 
     @Override
-    protected Component title(Player viewer) {
+    Component heading(int width) {
         if (scope.player() != null) {
-            return text("worldguard.gui.regions.title-of", scope.player().name());
+            return gui.texts().title(width, "worldguard.gui.regions.title-of", scope.player().name());
         }
-        return scope.world() == null ? text("worldguard.gui.regions.title-everywhere") : text("worldguard.gui.regions.title", scope.world());
+        return scope.world() == null ? text("worldguard.gui.regions.title-everywhere")
+                : gui.texts().title(width, "worldguard.gui.regions.title", scope.world());
     }
 
     @Override

@@ -2,6 +2,7 @@ package dev.universaladmin.worldguard.gui;
 
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiForm;
+import dev.universaladmin.worldguard.FontWidth;
 import dev.universaladmin.worldguard.RegionTexts;
 import dev.universaladmin.worldguard.action.RegionActionIds;
 import dev.universaladmin.worldguard.action.SetFlagInput;
@@ -40,7 +41,7 @@ final class FlagForm {
     private static void open(RegionGui gui, Player viewer, Region region, FlagInfo flag, FlagValue shown, Component problem,
             Runnable afterwards) {
         RegionTexts texts = gui.texts();
-        GuiForm.Builder form = GuiForm.builder(texts.text("worldguard.gui.form.title", flag.name(), region.key().id()));
+        GuiForm.Builder form = GuiForm.builder(texts.title(FontWidth.FORM_TITLE, "worldguard.gui.form.title", flag.name(), region.key().id()));
         boolean empty = isEmpty(region.flags().get(flag.name()));
         List<Component> about = new ArrayList<>(texts.linesIfAny("worldguard.flag.help." + flag.name()));
         if (flag.replacesMembers()) {
@@ -122,11 +123,16 @@ final class FlagForm {
             gui.run(viewer, RegionActionIds.SET_FLAG, input, afterwards, again);
             return;
         }
-        String value = typed == null ? null : RegionTexts.shortened(typed.toString());
-        ConfirmationDialog.open(viewer, gui.framework(), gui.messages(),
-                value == null ? gui.texts().text("worldguard.gui.form.global-title-remove", input.flag())
-                        : gui.texts().text("worldguard.gui.form.global-title", input.flag(), value),
-                gui.texts().lines("worldguard.gui.form.global-confirm", input.region().world()), ConfirmationDialog.DangerLevel.WARNING,
+        ConfirmationDialog.open(viewer, gui.framework(), gui.messages(), gui.texts().text("worldguard.gui.form.global-title"),
+                globalChange(gui.texts(), input), ConfirmationDialog.DangerLevel.WARNING,
                 click -> gui.run(viewer, RegionActionIds.SET_FLAG, input, afterwards, again), click -> afterwards.run());
+    }
+
+    /** Which flag, to what, and where: a title has no room for that. */
+    static List<Component> globalChange(RegionTexts texts, SetFlagInput input) {
+        List<Component> lines = new ArrayList<>(input.after() == null ? texts.lines("worldguard.gui.form.global-remove", input.flag())
+                : texts.lines("worldguard.gui.form.global-set", input.flag(), RegionTexts.shortened(input.after().toString())));
+        lines.addAll(texts.lines("worldguard.gui.form.global-confirm", input.region().world()));
+        return lines;
     }
 }

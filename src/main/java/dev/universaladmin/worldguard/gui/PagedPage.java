@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.worldguard.FontWidth;
 import dev.universaladmin.worldguard.WorldGuardPermissions;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -37,6 +39,9 @@ abstract class PagedPage<T> extends AbstractGuiPage {
         this.gui = gui;
     }
 
+    /** What the title says in at most {@code width} pixels ({@link FontWidth}). */
+    abstract Component heading(int width);
+
     abstract CompletableFuture<List<T>> load(Player viewer);
 
     abstract GuiButton entry(Player viewer, T item);
@@ -51,6 +56,17 @@ abstract class PagedPage<T> extends AbstractGuiPage {
     @Override
     protected boolean mayOpen(Player viewer) {
         return viewer.hasPermission(WorldGuardPermissions.VIEW.value());
+    }
+
+    @Override
+    protected final Component title(Player viewer) {
+        return heading(FontWidth.MENU_TITLE);
+    }
+
+    /** Has room for the whole name. */
+    @Override
+    protected final GuiItem header(Player viewer) {
+        return GuiItem.of(framework.style().icon(id()), heading(Integer.MAX_VALUE));
     }
 
     @Override

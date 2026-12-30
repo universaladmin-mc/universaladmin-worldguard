@@ -271,7 +271,7 @@ worldguard:
       nowhere-lore: "<gray>Der Spieler war nie auf diesem Server, oder\n<gray>die Welt, in der er zuletzt war, fehlt."
     region:
       title: "<dark_green>Region {0}"
-      title-global: "<dark_green>Die ganze Welt: {0}"
+      title-global: "<dark_green>Ganze Welt: {0}"
       row:
         region: "<aqua>Region"
         people: "<green>Wer dazugehört"
@@ -310,6 +310,7 @@ worldguard:
       delete-lore: "<gray>Fragt vorher nach."
     delete:
       title: "<red>Region {0} löschen?"
+      which: "<gray>Region: <white>{0}\n<gray>Welt: <white>{1}"
       what: "<gray>Das verschwindet mit ihr: Besitzer <white>{0}</white>,\n<gray>Mitglieder <white>{1}</white>, Flags <white>{2}</white>."
       no-children: "<gray>Keine andere Region erbt von ihr."
       child: "<yellow>1 Region erbt von ihr. Sie bleibt, ohne\n<yellow>das, was sie von dieser hatte."
@@ -331,9 +332,10 @@ worldguard:
       add-group-lore: "<gray>Eine Gruppe aus deinem Rechte-Plugin:\n<gray>Wer in ihr ist, gehört zur Region."
       add-group-label: "Name der Gruppe"
       none-owner: "<white>Diese Region gehört niemandem."
-      none-owner-lore: "<gray>Besitzer dürfen hier bauen und andere\n<gray>eintragen. Hinzufügen geht unten rechts."
+      none-owner-lore: "<gray>Besitzer dürfen hier bauen und andere\n<gray>eintragen."
       none-member: "<white>Diese Region hat keine Mitglieder."
-      none-member-lore: "<gray>Nur die Besitzer dürfen hier bauen.\n<gray>Hinzufügen geht unten rechts."
+      none-member-lore: "<gray>Nur die Besitzer dürfen hier bauen."
+      none-add: "<gray>Hinzufügen geht unten rechts."
       remove-title: "<yellow>{0} entfernen?"
       remove-owner: "<gray>Dann nicht mehr Besitzer von <white>{0}</white>:\n<gray>Bauen geht dort nur noch als Mitglied."
       remove-member: "<gray>Dann nicht mehr Mitglied von <white>{0}</white>:\n<gray>Bauen geht dort nur noch als Besitzer."
@@ -365,8 +367,9 @@ worldguard:
       remove: "Flag von der Region entfernen"
       use-members: "<yellow>Wer bauen soll, wird besser Mitglied: Dieses Flag öffnet oder schließt die Region für alle, für die es gilt."
       global: "<yellow>Gilt in der ganzen Welt, wo keine Region etwas anderes sagt."
-      global-title: "<yellow>{0} = {1} in der ganzen Welt?"
-      global-title-remove: "<yellow>{0} in der ganzen Welt entfernen?"
+      global-title: "<yellow>Die ganze Welt ändern?"
+      global-set: "<gray>Flag: <white>{0}\n<gray>Neuer Wert: <white>{1}"
+      global-remove: "<gray>Flag: <white>{0}\n<gray>Es ist dann nicht mehr gesetzt."
       global-confirm: "<gray>Es gilt überall in <white>{0}</white>,\n<gray>wo keine Region etwas anderes sagt."
 menu:
   worldguard:

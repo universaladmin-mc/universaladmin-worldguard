@@ -12,6 +12,7 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.worldguard.FontWidth;
 import dev.universaladmin.worldguard.WorldGuardPermissions;
 import dev.universaladmin.worldguard.action.PersonInput;
 import dev.universaladmin.worldguard.action.RegionActionIds;
@@ -61,8 +62,8 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
     }
 
     @Override
-    protected Component title(Player viewer) {
-        return text("worldguard.gui.people.title-" + role.key(), key.id());
+    Component heading(int width) {
+        return gui.texts().title(width, "worldguard.gui.people.title-" + role.key(), key.id());
     }
 
     @Override
@@ -116,8 +117,16 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
 
     @Override
     GuiItem nothingHere(Player viewer) {
-        return GuiItem.of(framework.icons().empty(), text("worldguard.gui.people.none-" + role.key()),
-                gui.texts().lines("worldguard.gui.people.none-" + role.key() + "-lore"));
+        return GuiItem.of(framework.icons().empty(), text("worldguard.gui.people.none-" + role.key()), nobodyHere(viewer));
+    }
+
+    /** Only whoever has the buttons below on the right reads about them. */
+    List<Component> nobodyHere(Player viewer) {
+        List<Component> lines = new ArrayList<>(gui.texts().lines("worldguard.gui.people.none-" + role.key() + "-lore"));
+        if (viewer.hasPermission(WorldGuardPermissions.MEMBERS.value())) {
+            lines.addAll(gui.texts().lines("worldguard.gui.people.none-add"));
+        }
+        return lines;
     }
 
     @Override
@@ -212,7 +221,8 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
         gui.lookAgain(viewer, entry.region(), region -> {
             boolean opens = key.global() && region.people() == 1 && region.people(role).has(entry.person());
             ConfirmationDialog.open(viewer, framework, messages,
-                    opens ? text("worldguard.gui.people.global-open-title") : text("worldguard.gui.people.remove-title", entry.name()),
+                    opens ? text("worldguard.gui.people.global-open-title")
+                            : gui.texts().title(FontWidth.MENU_TITLE, "worldguard.gui.people.remove-title", entry.name()),
                     opens ? gui.texts().lines("worldguard.gui.people.global-open-warning", entry.name())
                             : gui.texts().lines("worldguard.gui.people.remove-" + role.key(), key.id()),
                     opens ? ConfirmationDialog.DangerLevel.DANGEROUS : ConfirmationDialog.DangerLevel.WARNING,
