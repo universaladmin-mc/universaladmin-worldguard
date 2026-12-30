@@ -1,5 +1,6 @@
 package dev.universaladmin.worldguard.bridge;
 
+import com.sk89q.wepif.PermissionsResolverManager;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.math.BlockVector3;
@@ -59,10 +60,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -73,6 +78,13 @@ public final class WorldGuardRegions implements Regions {
 
     /** More values than this are typed, not chosen from a list. */
     private static final int MOST_CHOICES = 16;
+
+    private final Logger logger;
+    private final AtomicBoolean saidNoGroups = new AtomicBoolean();
+
+    public WorldGuardRegions(Logger logger) {
+        this.logger = logger;
+    }
 
     @Override
     public List<RegionWorld> worlds() {
@@ -297,8 +309,8 @@ public final class WorldGuardRegions implements Regions {
         }
         World world = BukkitAdapter.adapt(bukkitWorld);
         Player online = isHere ? Bukkit.getPlayer(playerId) : null;
-        LocalPlayer player = online != null
-                ? WorldGuardPlugin.inst().wrapPlayer(online) : WorldGuardPlugin.inst().wrapOfflinePlayer(absent(Bukkit.getOfflinePlayer(playerId)));
+        OfflinePlayer absent = online != null ? null : absent(Bukkit.getOfflinePlayer(playerId));
+        LocalPlayer player = online != null ? WorldGuardPlugin.inst().wrapPlayer(online) : WorldGuardPlugin.inst().wrapOfflinePlayer(absent);
         Boolean bypass = online == null ? null : platform().getSessionManager().hasBypass(player, world);
 
         RegionManager manager = container().get(world);
@@ -322,7 +334,7 @@ public final class WorldGuardRegions implements Regions {
         BlockVector3 block = location.toVector().toBlockPoint();
         // Whether WorldGuard knows the groups of somebody offline is up to the permissions plugin: with Vault it does,
         // with Bukkit's permissions alone it says that there are none.
-        boolean noGroups = online == null && player.getGroups().length == 0;
+        boolean noGroups = online == null && noGroups(() -> PermissionsResolverManager.getInstance().getGroups(absent));
         List<Situation.Here> regions = new ArrayList<>();
         boolean groupsUnknown = false;
         for (ProtectedRegion region : here) {
@@ -336,6 +348,22 @@ public final class WorldGuardRegions implements Regions {
             groupsUnknown |= global != null && Decisions.moreByGroup(global, Decisions.role(global, player));
         }
         return new Situation(place, online != null, state, bypass, groupsUnknown, List.copyOf(regions), List.copyOf(answers));
+    }
+
+    /**
+     * Whether somebody offline has no groups, or nobody can say which. Without a permissions plugin that has groups Vault
+     * throws at that question. WorldGuard's own method for it would print the whole stack trace, for every single look.
+     */
+    boolean noGroups(Supplier<String[]> groups) {
+        try {
+            return groups.get().length == 0;
+        } catch (RuntimeException | LinkageError e) {
+            if (saidNoGroups.compareAndSet(false, true)) {
+                logger.info("The permission groups of offline players are unknown on this server ("
+                        + Objects.requireNonNullElse(e.getMessage(), e.toString()) + "). Where a region has groups, UniversalAdmin says so.");
+            }
+            return true;
+        }
     }
 
     /**

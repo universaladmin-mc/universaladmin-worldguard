@@ -36,7 +36,7 @@ public final class WorldGuardExtensionPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new NeededPlugins(gone ->
                 refuse(gone + " is switched off - UniversalAdminWorldGuard needs it and disables itself.")), this);
         MessageBundles.register(this, universalAdmin.get().messages(), "en_US", "de_DE");
-        universalAdmin.get().extensions().register(this, new WorldGuardModule(new WorldGuardRegions(), whereabouts));
+        universalAdmin.get().extensions().register(this, new WorldGuardModule(new WorldGuardRegions(getLogger()), whereabouts));
         universalAdmin.get().extensions().updatesFrom(this, "universaladmin-mc/universaladmin-worldguard", "universaladmin-worldguard-");
     }
 

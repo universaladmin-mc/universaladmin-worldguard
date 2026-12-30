@@ -26,10 +26,14 @@ import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import dev.universaladmin.worldguard.region.Change;
 import dev.universaladmin.worldguard.region.InvalidFlagValueException;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
@@ -112,5 +116,41 @@ class WorldGuardRegionsTest {
         assertNull(absent.getPlayer());
         assertFalse(absent.isOnline());
         assertFalse(absent instanceof Permissible);
+    }
+
+    /** As with Vault, but no permissions plugin that has groups. */
+    @Test
+    void groupsNobodyCanTellAreSaidOnce() {
+        List<String> said = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+
+            @Override
+            public void publish(LogRecord line) {
+                assertNull(line.getThrown());
+                said.add(line.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        WorldGuardRegions regions = new WorldGuardRegions(logger);
+
+        assertTrue(regions.noGroups(() -> new String[0]));
+        assertFalse(regions.noGroups(() -> new String[] {"vip"}));
+        assertEquals(List.of(), said);
+        for (int look = 0; look < 3; look++) {
+            assertTrue(regions.noGroups(() -> {
+                throw new UnsupportedOperationException("SuperPerms no group permissions.");
+            }));
+        }
+        assertEquals(1, said.size());
+        assertTrue(said.getFirst().contains("SuperPerms no group permissions.") && !said.getFirst().contains("\n"), said.getFirst());
     }
 }

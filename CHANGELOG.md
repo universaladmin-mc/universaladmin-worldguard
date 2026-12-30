@@ -16,6 +16,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
   and members who wear a nick are only counted now - "someone who wears a nick" -
   and cannot be removed there by accident. Whoever may look behind nicks sees
   everybody as before.
+- With Vault, but without a permission plugin that has groups, every look at the
+  regions of an offline player wrote a stack trace into the console ("SuperPerms
+  no group permissions"). One line says it now, once.
 - Whoever has one of the region pages open and loses `universaladmin.worldguard.view`
   can no longer go on using it: the menu closes with the next click or update
   (UniversalAdmin 2.5 or newer).
