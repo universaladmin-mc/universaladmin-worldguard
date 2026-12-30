@@ -27,6 +27,7 @@ import dev.universaladmin.worldguard.region.Role;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -77,7 +78,7 @@ public final class RegionPage extends AbstractGuiPage {
         Region region = found.get();
         GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("worldguard.gui.region.row.region"), facts(viewer, region));
         GuiRows.place(view, viewer, 1, 0, GuiGlass.GREEN, text("worldguard.gui.region.row.people"),
-                List.of(people(region, Role.OWNER, Map.of()), people(region, Role.MEMBER, Map.of())));
+                List.of(people(viewer, region, Role.OWNER, Map.of()), people(viewer, region, Role.MEMBER, Map.of())));
         GuiRows.place(view, viewer, 2, 0, GuiGlass.BLUE, text("worldguard.gui.region.row.flags"), flags(viewer, region));
         GuiRows.place(view, viewer, 3, 0, GuiGlass.PURPLE, text("worldguard.gui.region.row.go"), List.of(teleport(region)));
         GuiRows.place(view, viewer, 3, 4, GuiGlass.RED, text("worldguard.gui.region.row.danger"), List.of(delete(region)));
@@ -145,31 +146,42 @@ public final class RegionPage extends AbstractGuiPage {
 
     // --- Who belongs to it ---------------------------------------------------------------
 
-    private GuiButton people(Region region, Role role, Map<UUID, String> names) {
+    private GuiButton people(Player viewer, Region region, Role role, Map<UUID, String> names) {
         People people = region.people(role);
-        List<Component> lore = new ArrayList<>();
-        List<String> shown = Stream.concat(people.groups().stream().sorted().map(group -> "g:" + group),
-                Stream.concat(people.names().stream(), names.values().stream()).sorted(String.CASE_INSENSITIVE_ORDER)).toList();
-        shown.stream().limit(NAMES_SHOWN).forEach(name -> lore.add(text("worldguard.gui.region.name", name)));
-        if (!shown.isEmpty() && people.size() > Math.min(shown.size(), NAMES_SHOWN)) {
-            lore.add(text("worldguard.gui.region.names-more", people.size() - Math.min(shown.size(), NAMES_SHOWN)));
-        }
-        lore.add(text("gui.hint.open"));
         return GuiButton.of(GuiItem.of(role == Role.OWNER ? Material.GOLDEN_HELMET : Material.LEATHER_HELMET,
-                        text("worldguard.gui.region." + role.key() + "s", people.size()), lore),
+                        text("worldguard.gui.region." + role.key() + "s", people.size()),
+                        RegionGui.join(names(gui.shown(people, viewer), names), text("gui.hint.open"))),
                 click -> click.open(new PeoplePage(gui, key, role)));
+    }
+
+    /** @param names of the players, as far as they are known yet */
+    List<Component> names(ShownPeople people, Map<UUID, String> names) {
+        People named = people.named();
+        List<Component> lines = new ArrayList<>();
+        List<String> shown = Stream.concat(named.groups().stream().sorted().map(group -> "g:" + group),
+                Stream.concat(named.names().stream(), named.players().stream().map(names::get).filter(Objects::nonNull))
+                        .sorted(String.CASE_INSENSITIVE_ORDER)).toList();
+        shown.stream().limit(NAMES_SHOWN).forEach(name -> lines.add(text("worldguard.gui.region.name", name)));
+        if (people.behindNicks() > 0) {
+            lines.add(text(people.behindNicks() == 1 ? "worldguard.gui.region.behind-nick" : "worldguard.gui.region.behind-nicks",
+                    people.behindNicks()));
+        }
+        if (!shown.isEmpty() && named.size() > Math.min(shown.size(), NAMES_SHOWN)) {
+            lines.add(text("worldguard.gui.region.names-more", named.size() - Math.min(shown.size(), NAMES_SHOWN)));
+        }
+        return lines;
     }
 
     /** The two buttons again, once the names of the first players are known. */
     private void nameThePeople(GuiRenderContext context, Region region) {
         for (Role role : List.of(Role.OWNER, Role.MEMBER)) {
-            List<UUID> ids = region.people(role).players().stream().sorted().limit(NAMES_SHOWN).toList();
+            List<UUID> ids = gui.shown(region.people(role), context.viewer()).named().players().stream().sorted().limit(NAMES_SHOWN).toList();
             if (ids.isEmpty()) {
                 continue;
             }
             gui.players().names(ids).thenAccept(names -> gui.scheduler().runOnMainThread(() -> {
                 if (context.view().isOpenFor(context.viewer())) {
-                    context.view().place(GuiRows.slot(1, role == Role.OWNER ? 1 : 2), people(region, role, names), context.viewer());
+                    context.view().place(GuiRows.slot(1, role == Role.OWNER ? 1 : 2), people(context.viewer(), region, role, names), context.viewer());
                 }
             }));
         }

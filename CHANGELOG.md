@@ -11,6 +11,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
   regions page and in `/admin region here`. They get the same answer now as for
   somebody who is not on the server. Before UniversalAdmin 2.5 looking up the
   own name leads to the nick anyway.
+- The page of a region told them, too: from the regions of a nick it was one
+  click to the owner's own name. For staff who may not look behind nicks, owners
+  and members who wear a nick are only counted now - "someone who wears a nick" -
+  and cannot be removed there by accident. Whoever may look behind nicks sees
+  everybody as before.
 - Whoever has one of the region pages open and loses `universaladmin.worldguard.view`
   can no longer go on using it: the menu closes with the next click or update
   (UniversalAdmin 2.5 or newer).

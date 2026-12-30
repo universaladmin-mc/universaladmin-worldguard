@@ -19,6 +19,7 @@ import dev.universaladmin.worldguard.region.Person;
 import dev.universaladmin.worldguard.region.Region;
 import dev.universaladmin.worldguard.region.RegionKey;
 import dev.universaladmin.worldguard.region.Role;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +40,15 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
     static final GuiPageId ID = GuiPageId.of("worldguard", "people");
     private static final int LONGEST_NAME = 64;
 
-    /** @param region as it was when the page was drawn */
-    record Entry(Region region, Person person, String name) {
+    sealed interface Entry {
+
+        /** @param region as it was when the page was drawn */
+        record Somebody(Region region, Person person, String name) implements Entry {
+        }
+
+        /** Those who are only counted: nothing here says who they are, and nothing removes them. */
+        record BehindNicks(int count) implements Entry {
+        }
     }
 
     private final RegionKey key;
@@ -64,24 +72,38 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
             return CompletableFuture.completedFuture(List.of());
         }
         Region region = found.get();
-        if (region.people(role).players().isEmpty()) {
-            return CompletableFuture.completedFuture(entries(region, Map.of()));
+        ShownPeople people = gui.shown(region.people(role), viewer);
+        if (people.named().players().isEmpty()) {
+            return CompletableFuture.completedFuture(entries(region, people, Map.of()));
         }
-        return gui.players().names(region.people(role).players()).thenApply(names -> entries(region, names));
+        return gui.players().names(people.named().players()).thenApply(names -> entries(region, people, names));
     }
 
-    /** Groups first, then everybody by name. */
-    private List<Entry> entries(Region region, Map<UUID, String> names) {
-        return region.people(role).all().stream().map(person -> new Entry(region, person, switch (person) {
+    /** Groups first, then everybody by name, and at the end those without one. */
+    private static List<Entry> entries(Region region, ShownPeople people, Map<UUID, String> names) {
+        List<Entry> entries = new ArrayList<>(people.named().all().stream().map(person -> new Entry.Somebody(region, person, switch (person) {
             case Person.Group group -> group.name();
             case Person.Named named -> named.name();
             case Person.Known known -> names.getOrDefault(known.id(), known.id().toString());
-        })).sorted(Comparator.comparing((Entry entry) -> !(entry.person() instanceof Person.Group))
-                .thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER)).toList();
+        })).sorted(Comparator.comparing((Entry.Somebody entry) -> !(entry.person() instanceof Person.Group))
+                .thenComparing(Entry.Somebody::name, String.CASE_INSENSITIVE_ORDER)).toList());
+        if (people.behindNicks() > 0) {
+            entries.add(new Entry.BehindNicks(people.behindNicks()));
+        }
+        return entries;
     }
 
     @Override
     GuiButton entry(Player viewer, Entry entry) {
+        return switch (entry) {
+            case Entry.Somebody somebody -> entry(viewer, somebody);
+            case Entry.BehindNicks hidden -> GuiButton.display(GuiItem.of(Material.PLAYER_HEAD,
+                    text(hidden.count() == 1 ? "worldguard.gui.people.behind-nick" : "worldguard.gui.people.behind-nicks", hidden.count()),
+                    gui.texts().lines("worldguard.gui.people.behind-nick-lore")));
+        };
+    }
+
+    private GuiButton entry(Player viewer, Entry.Somebody entry) {
         boolean may = viewer.hasPermission(WorldGuardPermissions.MEMBERS.value());
         List<Component> lore = may ? List.of(text("worldguard.gui.people.click-to-remove")) : List.of();
         GuiItem item = switch (entry.person()) {
@@ -186,7 +208,7 @@ final class PeoplePage extends PagedPage<PeoplePage.Entry> {
      * For the last one of {@code __global__} it is the other way round than anywhere else: without anybody it protects
      * nothing, so that everybody may build then.
      */
-    private void askRemove(Player viewer, Entry entry) {
+    private void askRemove(Player viewer, Entry.Somebody entry) {
         gui.lookAgain(viewer, entry.region(), region -> {
             boolean opens = key.global() && region.people() == 1 && region.people(role).has(entry.person());
             ConfirmationDialog.open(viewer, framework, messages,

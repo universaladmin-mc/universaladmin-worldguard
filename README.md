@@ -63,7 +63,9 @@ in and whether they may build. A click opens the details:
 For players who are offline it is the place where they left. Vanished staff are
 offline here, too, for everybody who cannot see them, and so is somebody with a
 nick who is looked up by their own name, for everybody who may not look behind
-nicks.
+nicks. For them, the page of a region only counts owners and members who wear a
+nick right now instead of naming them, and only somebody who may look behind
+nicks can remove them there.
 
 ## Commands
 

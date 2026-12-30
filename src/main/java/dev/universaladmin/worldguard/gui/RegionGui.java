@@ -13,9 +13,11 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.status.Nicks;
 import dev.universaladmin.worldguard.PlayerLookup;
 import dev.universaladmin.worldguard.RegionTexts;
 import dev.universaladmin.worldguard.Situations;
+import dev.universaladmin.worldguard.region.People;
 import dev.universaladmin.worldguard.region.Region;
 import dev.universaladmin.worldguard.region.RegionIndex;
 import dev.universaladmin.worldguard.region.Regions;
@@ -42,6 +44,11 @@ public record RegionGui(UniversalAdmin platform, Regions regions, RegionIndex in
 
     TaskScheduler scheduler() {
         return platform.scheduler();
+    }
+
+    /** The owners or members of a region as {@code viewer} may read them. Main thread. */
+    ShownPeople shown(People people, Player viewer) {
+        return ShownPeople.of(people, viewer, platform.services().get(Nicks.class).map(Nicks::active).orElse(List.of()));
     }
 
     /**
